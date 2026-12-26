@@ -442,11 +442,12 @@ def _run_pipeline() -> None:
     ai_key = str(st.session_state["cfg_gemini_key"]) if provider == "gemini" else str(st.session_state["cfg_openai_key"])
 
     st.session_state["agent_states"] = {"EXTRACTION": "RUNNING", "CLASSIFIER": "QUEUED", "COMPILER": "QUEUED"}
+    mode_tag = "SAMPLE" if mock_mode else "LIVE"
     _log_event(
         "PIPELINE",
         "ORCHESTRATOR",
         f"Audit initiated for {handle or '@claire.living'} on {platform}.",
-        f"Mode={'SAMPLE' if mock_mode else 'LIVE'} | Lookback={lookback_days}d | MaxPosts={max_posts} | Engine={model_name}",
+        f"Mode={mode_tag} | Lookback={lookback_days}d | MaxPosts={max_posts} | Engine={model_name}",
     )
 
     progress_bar = st.progress(0.0, text="STAGE 01 // Initializing extraction agent...")
@@ -717,6 +718,7 @@ def _render_chrome(summary: Dict[str, Any] | None) -> None:
 
 def _view_command(summary: Dict[str, Any] | None) -> None:
     handle_disp = f"@{summary['creator_handle']}" if summary else (st.session_state["cfg_handle"] or "@UNASSIGNED")
+    plat_upper = html.escape(st.session_state["cfg_platform"].upper())
     st.markdown(
         f"""
         <div class="masthead">
@@ -725,7 +727,7 @@ def _view_command(summary: Dict[str, Any] | None) -> None:
             <h1 class="display-h1">Creator Revenue Operations</h1>
           </div>
           <div class="masthead-meta">
-            <div>TARGET: {html.escape(handle_disp.upper())} ({html.escape(st.session_state['cfg_platform'].upper())})</div>
+            <div>TARGET: {html.escape(handle_disp.upper())} ({plat_upper})</div>
             <div>LOOKBACK: {st.session_state['cfg_lookback']} DAYS / CAP: {st.session_state['cfg_max_posts']} POSTS</div>
           </div>
         </div>
@@ -757,7 +759,8 @@ def _view_command(summary: Dict[str, Any] | None) -> None:
     if missing_keys:
         st.markdown('<div class="intervention-bar"><div class="int-title">HUMAN INTERVENTION REQUIRED // MISSING CREDENTIALS</div><div class="int-body">Open <b>02 / AGENTS</b> to add Apify &amp; AI keys, or turn Sample Mode back ON.</div></div>', unsafe_allow_html=True)
     elif summary and summary["unanswered_buying_intent_count"] > 0:
-        st.markdown(f'<div class="intervention-bar"><div class="int-title">ACTION REQUIRED // {summary["unanswered_buying_intent_count"]} UNANSWERED BUYER LEADS</div><div class="int-body">@{html.escape(summary["creator_handle"])} has <b>${summary["est_gmv_low"]:,}-${summary["est_gmv_high"]:,}</b> in estimated untracked GMV. Open <b>04 / CAMPAIGNS</b> to export the 1-page dossier.</div></div>', unsafe_allow_html=True)
+        h_esc = html.escape(summary["creator_handle"])
+        st.markdown(f'<div class="intervention-bar"><div class="int-title">ACTION REQUIRED // {summary["unanswered_buying_intent_count"]} UNANSWERED BUYER LEADS</div><div class="int-body">@{h_esc} has <b>${summary["est_gmv_low"]:,}-${summary["est_gmv_high"]:,}</b> in estimated untracked GMV. Open <b>04 / CAMPAIGNS</b> to export the 1-page dossier.</div></div>', unsafe_allow_html=True)
     elif summary:
         st.markdown('<div class="intervention-bar ok"><div class="int-title">STATUS NOMINAL // ZERO UNANSWERED BUYING LEADS</div><div class="int-body">All scanned product questions were already answered by the creator.</div></div>', unsafe_allow_html=True)
     else:
@@ -774,7 +777,7 @@ def _view_command(summary: Dict[str, Any] | None) -> None:
     st.markdown(
         f"""
         <div class="metric-strip">
-          <div class="m-cell"><div class="m-kicker">01 / Posts Audited</div><div class="m-val">{posts_v}</div><div class="m-sub">{st.session_state['cfg_platform'].upper()} window</div></div>
+          <div class="m-cell"><div class="m-kicker">01 / Posts Audited</div><div class="m-val">{posts_v}</div><div class="m-sub">{plat_upper} window</div></div>
           <div class="m-cell"><div class="m-kicker">02 / Comments Scanned</div><div class="m-val">{comm_v}</div><div class="m-sub">{filt_sub}</div></div>
           <div class="m-cell"><div class="m-kicker">03 / Buying Leads</div><div class="m-val signal">{lead_v}</div><div class="m-sub">Unanswered High + Med</div></div>
           <div class="m-cell"><div class="m-kicker">04 / Missed Orders</div><div class="m-val">{ord_v}</div><div class="m-sub">{gmv_sub}</div></div>
@@ -810,24 +813,36 @@ def _view_command(summary: Dict[str, Any] | None) -> None:
     with right:
         states = st.session_state["agent_states"]
         rm = st.session_state.get("run_metrics") or {}
+        t_ext = f"({rm['scrape_s']}s)" if "scrape_s" in rm else ""
+        t_cls = f"({rm['classify_s']}s)" if "classify_s" in rm else ""
+        t_cmp = f"({rm['compile_s']}s)" if "compile_s" in rm else ""
         st.markdown(
             f"""
             <div class="frame-box">
               <div class="frame-head"><span class="frame-title">Operational Agents</span><span class="frame-tag">3 Active Units</span></div>
               <div class="agent-kv" style="border-top:none; padding-top:0;">
-                <div><b>AGENT-01 // EXTRACTION</b> -> {states['EXTRACTION']} {f"({rm['scrape_s']}s)" if 'scrape_s' in rm else ""}</div>
-                <div><b>AGENT-02 // CLASSIFIER</b> -> {states['CLASSIFIER']} {f"({rm['classify_s']}s)" if 'classify_s' in rm else ""}</div>
-                <div><b>AGENT-03 // COMPILER</b> &nbsp;&nbsp;-> {states['COMPILER']} {f"({rm['compile_s']}s)" if 'compile_s' in rm else ""}</div>
+                <div><b>AGENT-01 // EXTRACTION</b> -> {states['EXTRACTION']} {t_ext}</div>
+                <div><b>AGENT-02 // CLASSIFIER</b> -> {states['CLASSIFIER']} {t_cls}</div>
+                <div><b>AGENT-03 // COMPILER</b> &nbsp;&nbsp;-> {states['COMPILER']} {t_cmp}</div>
               </div>
             </div>
             """,
             unsafe_allow_html=True,
         )
-        rows = "".join(
-            f'<div class="term-row" style="grid-template-columns: 76px 94px 1fr;"><span class="term-ts">{html.escape(e["timestamp"][:8])}</span><span class="term-lvl-{html.escape(e["level"])}">{html.escape(e["actor"])}</span><span class="term-msg">{html.escape(e["message"])}</span></div>'
-            for e in st.session_state["activity_log"][:6]
-        )
-        st.markdown(f'<div class="frame-box dark"><div class="frame-head"><span class="frame-title">Recent System Activity</span><span class="frame-tag">Real Session Log</span></div>{rows}</div>', unsafe_allow_html=True)
+        rows = []
+        for e in st.session_state["activity_log"][:6]:
+            ts = html.escape(e["timestamp"][:8])
+            lvl = html.escape(e["level"])
+            act = html.escape(e["actor"])
+            msg = html.escape(e["message"])
+            rows.append(
+                f'<div class="term-row" style="grid-template-columns: 76px 94px 1fr;">'
+                f'<span class="term-ts">{ts}</span>'
+                f'<span class="term-lvl-{lvl}">{act}</span>'
+                f'<span class="term-msg">{msg}</span></div>'
+            )
+        rows_joined = "".join(rows)
+        st.markdown(f'<div class="frame-box dark"><div class="frame-head"><span class="frame-title">Recent System Activity</span><span class="frame-tag">Real Session Log</span></div>{rows_joined}</div>', unsafe_allow_html=True)
 
 
 def _view_agents(summary: Dict[str, Any] | None) -> None:
@@ -841,6 +856,10 @@ def _view_agents(summary: Dict[str, Any] | None) -> None:
     apify_st = "CONFIGURED" if st.session_state["cfg_apify_token"] else "MISSING (SAMPLE OK)"
     ai_st = "CONFIGURED" if ((st.session_state["cfg_provider"] == "gemini" and st.session_state["cfg_gemini_key"]) or (st.session_state["cfg_provider"] == "openai" and st.session_state["cfg_openai_key"])) else "FALLBACK DEMO"
     model_st = "GEMINI-2.5-FLASH" if st.session_state["cfg_provider"] == "gemini" else "GPT-4O-MINI"
+    lat1 = f"{rm['scrape_s']}s" if "scrape_s" in rm else "--"
+    lat2 = f"{rm['classify_s']}s" if "classify_s" in rm else "--"
+    lat3 = f"{rm['compile_s']}s" if "compile_s" in rm else "--"
+    cl_cnt = len(summary["top_5_items"]) if summary else 0
 
     st.markdown(
         f"""
@@ -851,7 +870,7 @@ def _view_agents(summary: Dict[str, Any] | None) -> None:
               <div class="agent-name">Extraction &amp; Thread Filter</div>
               <div class="agent-desc">Pulls recent posts and nested comment threads via Apify and strips creator-replied comments before AI classification.</div>
             </div>
-            <div class="agent-kv"><div>PLATFORM: {st.session_state['cfg_platform'].upper()}</div><div>APIFY TOKEN: {apify_st}</div><div>LATENCY: {f"{rm['scrape_s']}s" if 'scrape_s' in rm else "--"}</div></div>
+            <div class="agent-kv"><div>PLATFORM: {st.session_state['cfg_platform'].upper()}</div><div>APIFY TOKEN: {apify_st}</div><div>LATENCY: {lat1}</div></div>
           </div>
           <div class="agent-card">
             <div>
@@ -859,7 +878,7 @@ def _view_agents(summary: Dict[str, Any] | None) -> None:
               <div class="agent-name">Batched Intent Classifier</div>
               <div class="agent-desc">Evaluates unanswered comments in strict 25-comment JSON batches to isolate High and Medium buying-intent product requests.</div>
             </div>
-            <div class="agent-kv"><div>MODEL: {model_st}</div><div>API KEY: {ai_st}</div><div>LATENCY: {f"{rm['classify_s']}s" if 'classify_s' in rm else "--"}</div></div>
+            <div class="agent-kv"><div>MODEL: {model_st}</div><div>API KEY: {ai_st}</div><div>LATENCY: {lat2}</div></div>
           </div>
           <div class="agent-card">
             <div>
@@ -867,7 +886,7 @@ def _view_agents(summary: Dict[str, Any] | None) -> None:
               <div class="agent-name">Dossier &amp; Pitch Compiler</div>
               <div class="agent-desc">Normalizes duplicate product names, models conservative 15%-25% missed orders &amp; commissions, and builds the 1-page HTML dossier.</div>
             </div>
-            <div class="agent-kv"><div>CLUSTERS: {len(summary['top_5_items']) if summary else 0}</div><div>EXPORTS: CSV / HTML / MD</div><div>LATENCY: {f"{rm['compile_s']}s" if 'compile_s' in rm else "--"}</div></div>
+            <div class="agent-kv"><div>CLUSTERS: {cl_cnt}</div><div>EXPORTS: CSV / HTML / MD</div><div>LATENCY: {lat3}</div></div>
           </div>
         </div>
         """,
@@ -908,14 +927,21 @@ def _view_workflow(summary: Dict[str, Any] | None) -> None:
     s2 = f"{summary['unanswered_total_comments']} KEPT" if summary else "PENDING"
     s3 = f"{summary['unanswered_buying_intent_count']} LEADS" if summary else "PENDING"
     s4 = f"{summary['est_missed_sales_low']}-{summary['est_missed_sales_high']} ORDERS" if summary else "PENDING"
+    t1 = f"{rm['scrape_s']}s" if "scrape_s" in rm else "--"
+    t2 = f"{rm['classify_s']}s" if "classify_s" in rm else "--"
+    t3 = f"{rm['compile_s']}s" if "compile_s" in rm else "--"
+    p_cnt = summary["posts_scanned"] if summary else "--"
+    e_cnt = summary["answered_comments_filtered"] if summary else "--"
+    i_cnt = len(summary["top_5_items"]) if summary else "--"
+    m_name = rm.get("model", "gemini-2.5-flash")
 
     st.markdown(
         f"""
         <div class="wf-grid">
-          <div class="wf-node"><div class="wf-step">STAGE 01 // INGEST</div><div class="wf-title">Scrape Posts &amp; Threads</div><div class="wf-metric">{s1}</div><div class="wf-meta">Posts: {summary['posts_scanned'] if summary else '--'}<br>Time: {f"{rm['scrape_s']}s" if 'scrape_s' in rm else '--'}</div></div>
-          <div class="wf-node"><div class="wf-step">STAGE 02 // FILTER</div><div class="wf-title">Strip Creator Replies</div><div class="wf-metric">{s2}</div><div class="wf-meta">Excluded: {summary['answered_comments_filtered'] if summary else '--'}<br>Pre-LLM token guard</div></div>
-          <div class="wf-node"><div class="wf-step">STAGE 03 // CLASSIFY</div><div class="wf-title">Structured JSON AI</div><div class="wf-metric">{s3}</div><div class="wf-meta">Model: {rm.get('model', 'gemini-2.5-flash')}<br>Time: {f"{rm['classify_s']}s" if 'classify_s' in rm else '--'}</div></div>
-          <div class="wf-node"><div class="wf-step">STAGE 04 // COMPILE</div><div class="wf-title">Cluster &amp; Export</div><div class="wf-metric">{s4}</div><div class="wf-meta">Products: {len(summary['top_5_items']) if summary else '--'}<br>Time: {f"{rm['compile_s']}s" if 'compile_s' in rm else '--'}</div></div>
+          <div class="wf-node"><div class="wf-step">STAGE 01 // INGEST</div><div class="wf-title">Scrape Posts &amp; Threads</div><div class="wf-metric">{s1}</div><div class="wf-meta">Posts: {p_cnt}<br>Time: {t1}</div></div>
+          <div class="wf-node"><div class="wf-step">STAGE 02 // FILTER</div><div class="wf-title">Strip Creator Replies</div><div class="wf-metric">{s2}</div><div class="wf-meta">Excluded: {e_cnt}<br>Pre-LLM token guard</div></div>
+          <div class="wf-node"><div class="wf-step">STAGE 03 // CLASSIFY</div><div class="wf-title">Structured JSON AI</div><div class="wf-metric">{s3}</div><div class="wf-meta">Model: {m_name}<br>Time: {t2}</div></div>
+          <div class="wf-node"><div class="wf-step">STAGE 04 // COMPILE</div><div class="wf-title">Cluster &amp; Export</div><div class="wf-metric">{s4}</div><div class="wf-meta">Products: {i_cnt}<br>Time: {t3}</div></div>
         </div>
         """,
         unsafe_allow_html=True,
@@ -992,8 +1018,16 @@ def _view_campaigns(summary: Dict[str, Any] | None) -> None:
 
         st.markdown('<div class="frame-box"><div class="frame-head"><span class="frame-title">Top 5 Proof-Point Comments</span><span class="frame-tag">Direct Links</span></div>', unsafe_allow_html=True)
         for ex in summary["top_5_examples"]:
+            qt = html.escape(ex["comment_text"])
+            ch = html.escape(ex["commenter_handle"])
+            pd_s = html.escape(str(ex["post_date"]))
+            lk = int(ex["likes"])
+            it = html.escape(ex["item_mentioned"].upper())
+            pu = html.escape(ex["post_url"])
             st.markdown(
-                f'<div class="proof-row"><div class="proof-q">"{html.escape(ex["comment_text"])}"</div><div class="proof-meta"><span>{html.escape(ex["commenter_handle"])}</span><span>/ {html.escape(str(ex["post_date"]))}</span><span>/ {int(ex["likes"])} LIKES</span><span>/ [{html.escape(ex["item_mentioned"].upper())}]</span><a class="proof-link" href="{html.escape(ex["post_url"])}" target="_blank" rel="noopener">OPEN -></a></div></div>',
+                f'<div class="proof-row"><div class="proof-q">"{qt}"</div>'
+                f'<div class="proof-meta"><span>{ch}</span><span>/ {pd_s}</span><span>/ {lk} LIKES</span>'
+                f'<span>/ [{it}]</span><a class="proof-link" href="{pu}" target="_blank" rel="noopener">OPEN -></a></div></div>',
                 unsafe_allow_html=True,
             )
         st.markdown("</div>", unsafe_allow_html=True)
@@ -1089,11 +1123,24 @@ def _view_log() -> None:
             st.rerun()
 
     filt = [e for e in logs if e["level"] in lvls]
-    rows = "".join(
-        f'<div class="term-row"><span class="term-ts">{html.escape(e["timestamp"])}</span><span class="term-lvl-{html.escape(e["level"])}">{html.escape(e["level"])}</span><span class="term-actor">{html.escape(e["actor"])}</span><div><div class="term-msg">{html.escape(e["message"])}</div>{f"<div class=\'term-det\'>{html.escape(e[\'detail\'])}</div>" if e.get("detail") else ""}</div></div>'
-        for e in filt
-    )
-    st.markdown(f'<div class="frame-box dark"><div class="frame-head"><span class="frame-title">Chronological Event Stream ({len(filt)} entries)</span><span class="frame-tag">Newest First</span></div>{rows or "<div class=\'term-det\'>No matching events.</div>"}</div>', unsafe_allow_html=True)
+    rows_list = []
+    for e in filt:
+        ts = html.escape(e["timestamp"])
+        lvl = html.escape(e["level"])
+        act = html.escape(e["actor"])
+        msg = html.escape(e["message"])
+        det_val = e.get("detail", "")
+        det_html = f'<div class="term-det">{html.escape(det_val)}</div>' if det_val else ""
+        rows_list.append(
+            f'<div class="term-row">'
+            f'<span class="term-ts">{ts}</span>'
+            f'<span class="term-lvl-{lvl}">{lvl}</span>'
+            f'<span class="term-actor">{act}</span>'
+            f'<div><div class="term-msg">{msg}</div>{det_html}</div>'
+            f'</div>'
+        )
+    rows_html = "".join(rows_list) or '<div class="term-det">No matching events.</div>'
+    st.markdown(f'<div class="frame-box dark"><div class="frame-head"><span class="frame-title">Chronological Event Stream ({len(filt)} entries)</span><span class="frame-tag">Newest First</span></div>{rows_html}</div>', unsafe_allow_html=True)
 
 
 def main() -> None:
