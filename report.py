@@ -3,7 +3,7 @@ report.py
 ---------
 Aggregates buying-intent comments, normalizes similar product names,
 computes conservative missed-sales & revenue estimates (15%-25%), and generates
-an agency-grade 1-page HTML executive dossier, Markdown brief, and outreach DM.
+a Swiss-editorial 1-page HTML executive dossier, Markdown brief, and outreach DM.
 """
 
 from __future__ import annotations
@@ -160,7 +160,7 @@ def build_audit_summary(
     )
 
     summary = {
-        "generated_at": datetime.now(timezone.utc).strftime("%B %d, %Y"),
+        "generated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
         "creator_handle": creator_handle,
         "platform": platform,
         "lookback_days": lookback_days,
@@ -214,20 +214,19 @@ def generate_cold_dm_pitch(
     if unanswered_buying_count == 0:
         return (
             f"Hi @{creator_handle}, I reviewed {posts_scanned} of your recent {platform} posts "
-            f"from the {window_label} and noticed you do a strong job staying on top of product questions. "
-            f"If you ever want to automate product link replies so you capture every buyer without manual work, "
-            f"I would be glad to share a brief walkthrough."
+            f"from the {window_label} and noticed you keep up closely with viewer product questions. "
+            f"If you ever want to automate product-link replies without manual effort, I can share a concise setup."
         )
 
     return (
         f"Hi @{creator_handle}, I audited {posts_scanned} of your {platform} posts from the {window_label} "
-        f"and identified {unanswered_buying_count} unanswered comments specifically asking where to buy items "
-        f"such as {top_item_str}.\n\n"
-        f"At a conservative 15% to 25% conversion rate, that represents roughly {est_sales_low} to {est_sales_high} "
-        f"missed product orders (an estimated ${est_gmv_low:,} to ${est_gmv_high:,} in untracked GMV) "
-        f"sitting inside your comment section.\n\n"
-        f"I compiled a 1-page executive breakdown with the exact comments and source links. "
-        f"Would you like me to send it over?"
+        f"and isolated {unanswered_buying_count} unanswered comments specifically asking where to buy items "
+        f"including {top_item_str}.\n\n"
+        f"Using a conservative 15% to 25% conversion model, that represents roughly {est_sales_low} to {est_sales_high} "
+        f"missed orders (approximately ${est_gmv_low:,} to ${est_gmv_high:,} in untracked GMV) "
+        f"left uncaptured in your comment section.\n\n"
+        f"I compiled a 1-page briefing with the exact comments and direct source links. "
+        f"Would you like me to send it across?"
     )
 
 
@@ -244,23 +243,23 @@ def render_markdown_report(summary: Dict[str, Any]) -> str:
     examples_md = (
         "\n".join(
             f"- **\"{c['comment_text']}\"** ({c['commenter_handle']}, {c['likes']} likes, "
-            f"item: `{c['item_mentioned']}`) -- [View Post]({c['post_url']})"
+            f"item: `{c['item_mentioned']}`) -- [Source Post]({c['post_url']})"
             for c in summary["top_5_examples"]
         )
         if summary["top_5_examples"]
         else "- No unanswered buying-intent comments found."
     )
 
-    return f"""# Creator Missed Revenue Dossier: @{summary['creator_handle']}
-**Platform:** {summary['platform']} | **Window:** Last {summary['lookback_days']} days | **Date:** {summary['generated_at']}
+    return f"""# REVENUE LEAKAGE DOSSIER // @{summary['creator_handle']}
+**Platform:** {summary['platform']} | **Audit Window:** {summary['lookback_days']} Days | **Date:** {summary['generated_at']}
 
-## Executive Summary
+## Operational Summary
 - **Posts Audited:** {summary['posts_scanned']}
-- **Comments Analyzed:** {summary['total_comments_scanned']}
-- **Unanswered Buying-Intent Comments:** {summary['unanswered_buying_intent_count']}
-- **Projected Missed Sales (15%-25%):** {summary['est_missed_sales_low']} - {summary['est_missed_sales_high']} orders
-- **Estimated Missed GMV (@ ${summary['avg_order_value']:.0f} AOV):** ${summary['est_gmv_low']:,} - ${summary['est_gmv_high']:,}
-- **Estimated Missed Creator Commission ({summary['commission_rate']*100:.0f}%):** ${summary['est_commission_low']:,} - ${summary['est_commission_high']:,}
+- **Comments Processed:** {summary['total_comments_scanned']} ({summary['answered_comments_filtered']} creator-replied excluded)
+- **Unanswered Buying-Intent Leads:** {summary['unanswered_buying_intent_count']}
+- **Projected Missed Orders (15%-25%):** {summary['est_missed_sales_low']} - {summary['est_missed_sales_high']}
+- **Projected Untracked GMV (@ ${summary['avg_order_value']:.0f} AOV):** ${summary['est_gmv_low']:,} - ${summary['est_gmv_high']:,}
+- **Projected Lost Commission ({summary['commission_rate']*100:.0f}%):** ${summary['est_commission_low']:,} - ${summary['est_commission_high']:,}
 
 ## Top 5 Most-Requested Products
 {items_md}
@@ -268,15 +267,16 @@ def render_markdown_report(summary: Dict[str, Any]) -> str:
 ## Highest-Intent Unanswered Comments
 {examples_md}
 
-## Executive Outreach Pitch
+## Recommended Outreach Note
 > {summary['cold_dm_pitch'].replace(chr(10), chr(10) + '> ')}
 """
 
 
 def render_html_report(summary: Dict[str, Any]) -> str:
+    """Swiss-editorial & stark technical print-ready 1-page HTML executive dossier."""
     esc = html.escape
     handle = esc(summary["creator_handle"])
-    platform = esc(summary["platform"])
+    platform = esc(summary["platform"].upper())
     generated_at = esc(summary["generated_at"])
 
     top_items = summary["top_5_items"]
@@ -287,10 +287,10 @@ def render_html_report(summary: Dict[str, Any]) -> str:
             <div class="item-row">
               <div class="item-meta">
                 <span class="item-name">{esc(name)}</span>
-                <span class="item-count">{cnt} request{"s" if cnt != 1 else ""}</span>
+                <span class="item-count">{cnt:02d} REQ</span>
               </div>
               <div class="bar-track">
-                <div class="bar-fill" style="width: {max(14, int((cnt / max_item_count) * 100))}%;"></div>
+                <div class="bar-fill" style="width: {max(12, int((cnt / max_item_count) * 100))}%;"></div>
               </div>
             </div>
             """
@@ -306,11 +306,11 @@ def render_html_report(summary: Dict[str, Any]) -> str:
             <tr>
               <td class="comment-cell">
                 <div class="quote">"{esc(c['comment_text'])}"</div>
-                <div class="sub">{esc(c['commenter_handle'])} &middot; {esc(str(c['post_date']))} &middot; {int(c['likes'])} likes</div>
+                <div class="sub">{esc(c['commenter_handle'])} &nbsp;/&nbsp; {esc(str(c['post_date']))} &nbsp;/&nbsp; {int(c['likes'])} LIKES</div>
               </td>
-              <td><span class="tag">{esc(c['item_mentioned'].title())}</span></td>
+              <td><span class="tag">{esc(c['item_mentioned'].upper())}</span></td>
               <td><span class="conf conf-{esc(c['confidence'])}">{esc(c['confidence'].upper())}</span></td>
-              <td><a href="{esc(c['post_url'])}" target="_blank" rel="noopener">Source Post</a></td>
+              <td><a href="{esc(c['post_url'])}" target="_blank" rel="noopener">OPEN &rarr;</a></td>
             </tr>
             """
             for c in examples
@@ -326,9 +326,9 @@ def render_html_report(summary: Dict[str, Any]) -> str:
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Revenue Leakage Dossier - @{handle}</title>
+  <title>DOSSIER // @{handle}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Instrument+Serif:ital@0;1&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
     @page {{
       size: letter portrait;
@@ -336,10 +336,10 @@ def render_html_report(summary: Dict[str, Any]) -> str:
     }}
     * {{ box-sizing: border-box; margin: 0; padding: 0; }}
     body {{
-      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      color: #0f172a;
-      background: #e2e8f0;
-      line-height: 1.45;
+      font-family: "Space Grotesk", -apple-system, sans-serif;
+      color: #111110;
+      background: #E5E3DC;
+      line-height: 1.4;
       padding: 20px;
       -webkit-print-color-adjust: exact;
       print-color-adjust: exact;
@@ -347,139 +347,122 @@ def render_html_report(summary: Dict[str, Any]) -> str:
     .page {{
       max-width: 840px;
       margin: 0 auto;
-      background: #ffffff;
-      border-radius: 10px;
-      overflow: hidden;
-      box-shadow: 0 20px 45px rgba(15, 23, 42, 0.14);
+      background: #F4F3EF;
+      border: 1.5px solid #111110;
+    }}
+    .topbar {{
+      background: #111110;
+      color: #F4F3EF;
+      padding: 10px 24px;
+      display: flex;
+      justify-content: space-between;
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 10px;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
     }}
     .hero {{
-      background: #090b10;
-      color: #f8fafc;
-      padding: 24px 30px;
+      padding: 22px 24px 18px;
+      border-bottom: 1.5px solid #111110;
       display: flex;
       justify-content: space-between;
       align-items: flex-end;
-      border-bottom: 3px solid #6366f1;
     }}
-    .eyebrow {{
-      font-size: 10px;
-      font-weight: 700;
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
-      color: #818cf8;
-      margin-bottom: 6px;
-    }}
-    h1 {{
-      font-size: 24px;
-      font-weight: 800;
-      letter-spacing: -0.025em;
-      color: #ffffff;
-    }}
-    .platform-pill {{
-      display: inline-block;
-      margin-left: 8px;
-      padding: 3px 9px;
-      border: 1px solid rgba(255,255,255,0.18);
-      border-radius: 4px;
+    .kicker {{
+      font-family: "IBM Plex Mono", monospace;
       font-size: 10px;
       font-weight: 600;
+      letter-spacing: 0.12em;
       text-transform: uppercase;
-      letter-spacing: 0.08em;
-      color: #cbd5e1;
-      vertical-align: middle;
+      color: #D9381E;
+      margin-bottom: 4px;
+    }}
+    h1 {{
+      font-family: "Instrument Serif", Georgia, serif;
+      font-size: 36px;
+      font-weight: 400;
+      line-height: 1;
+      color: #111110;
     }}
     .meta-right {{
       text-align: right;
-      font-size: 11px;
-      color: #94a3b8;
-      line-height: 1.6;
-    }}
-    .meta-right strong {{ color: #e2e8f0; }}
-    .body-wrap {{
-      padding: 22px 30px 20px;
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 10.5px;
+      color: #4A4A46;
+      line-height: 1.65;
     }}
     .kpi-grid {{
       display: grid;
       grid-template-columns: repeat(4, 1fr);
-      gap: 12px;
-      margin-bottom: 20px;
+      border-bottom: 1.5px solid #111110;
     }}
     .kpi {{
-      background: #f8fafc;
-      border: 1px solid #e2e8f0;
-      border-top: 2px solid #cbd5e1;
-      border-radius: 6px;
-      padding: 12px 14px;
+      padding: 14px 18px;
+      border-right: 1px solid #111110;
+      background: #F4F3EF;
     }}
-    .kpi.accent {{
-      background: #0f172a;
-      border-color: #0f172a;
-      border-top: 2px solid #6366f1;
-      color: #ffffff;
-    }}
-    .kpi.emerald {{
-      background: #0f172a;
-      border-color: #0f172a;
-      border-top: 2px solid #10b981;
-      color: #ffffff;
+    .kpi:last-child {{ border-right: none; }}
+    .kpi.dark {{
+      background: #111110;
+      color: #F4F3EF;
     }}
     .kpi-label {{
+      font-family: "IBM Plex Mono", monospace;
       font-size: 9.5px;
-      font-weight: 700;
-      color: #64748b;
       text-transform: uppercase;
-      letter-spacing: 0.08em;
+      letter-spacing: 0.09em;
+      color: #5C5A54;
     }}
-    .kpi.accent .kpi-label, .kpi.emerald .kpi-label {{ color: #94a3b8; }}
-    .kpi-value {{
-      font-size: 22px;
-      font-weight: 800;
+    .kpi.dark .kpi-label {{ color: #A6A49C; }}
+    .kpi-val {{
+      font-family: "Space Grotesk", sans-serif;
+      font-size: 24px;
+      font-weight: 700;
       letter-spacing: -0.02em;
-      color: #0f172a;
       margin-top: 4px;
       font-variant-numeric: tabular-nums;
     }}
-    .kpi.accent .kpi-value {{ color: #ffffff; }}
-    .kpi.emerald .kpi-value {{ color: #34d399; }}
+    .kpi.alert .kpi-val {{ color: #D9381E; }}
+    .kpi.dark .kpi-val {{ color: #F4F3EF; }}
     .kpi-sub {{
-      font-size: 10.5px;
-      color: #64748b;
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 9.5px;
+      color: #6B6962;
       margin-top: 3px;
     }}
-    .kpi.accent .kpi-sub, .kpi.emerald .kpi-sub {{ color: #94a3b8; }}
-    .section {{
-      margin-bottom: 18px;
+    .kpi.dark .kpi-sub {{ color: #A6A49C; }}
+    .content {{
+      padding: 18px 24px 20px;
     }}
+    .section {{ margin-bottom: 18px; }}
     h2 {{
-      font-size: 11px;
-      font-weight: 700;
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 10.5px;
+      font-weight: 600;
       text-transform: uppercase;
-      letter-spacing: 0.1em;
-      color: #475569;
-      border-bottom: 1px solid #e2e8f0;
-      padding-bottom: 5px;
+      letter-spacing: 0.12em;
+      color: #111110;
+      border-bottom: 1px solid #111110;
+      padding-bottom: 4px;
       margin-bottom: 10px;
     }}
-    .item-row {{ margin-bottom: 8px; }}
+    .item-row {{ margin-bottom: 7px; }}
     .item-meta {{
       display: flex;
       justify-content: space-between;
       font-size: 12px;
-      margin-bottom: 4px;
+      margin-bottom: 3px;
     }}
-    .item-name {{ font-weight: 600; color: #0f172a; }}
-    .item-count {{ color: #475569; font-weight: 600; font-variant-numeric: tabular-nums; }}
+    .item-name {{ font-weight: 600; }}
+    .item-count {{ font-family: "IBM Plex Mono", monospace; font-size: 11px; color: #5C5A54; }}
     .bar-track {{
       width: 100%;
       height: 6px;
-      background: #e2e8f0;
-      border-radius: 3px;
-      overflow: hidden;
+      background: #DEDCD4;
     }}
     .bar-fill {{
       height: 100%;
-      background: linear-gradient(90deg, #4f46e5, #0ea5e9);
-      border-radius: 3px;
+      background: #111110;
     }}
     table {{
       width: 100%;
@@ -488,120 +471,129 @@ def render_html_report(summary: Dict[str, Any]) -> str:
     }}
     th {{
       text-align: left;
+      font-family: "IBM Plex Mono", monospace;
       font-size: 9.5px;
-      font-weight: 700;
       text-transform: uppercase;
       letter-spacing: 0.08em;
-      color: #64748b;
-      border-bottom: 1px solid #cbd5e1;
-      padding: 6px 8px;
+      color: #5C5A54;
+      border-bottom: 1px solid #111110;
+      padding: 5px 6px;
     }}
     td {{
-      padding: 8px;
-      border-bottom: 1px solid #f1f5f9;
+      padding: 7px 6px;
+      border-bottom: 1px solid #D6D4CC;
       vertical-align: top;
     }}
-    .quote {{ font-weight: 500; color: #0f172a; margin-bottom: 2px; }}
-    .sub {{ font-size: 10.5px; color: #64748b; }}
+    .quote {{ font-weight: 500; color: #111110; margin-bottom: 2px; }}
+    .sub {{ font-family: "IBM Plex Mono", monospace; font-size: 9.5px; color: #6B6962; }}
     .tag {{
       display: inline-block;
-      background: #f1f5f9;
-      color: #1e293b;
-      padding: 2px 7px;
-      border-radius: 4px;
-      font-size: 10.5px;
+      font-family: "IBM Plex Mono", monospace;
+      border: 1px solid #111110;
+      padding: 1px 6px;
+      font-size: 9.5px;
       font-weight: 600;
       white-space: nowrap;
     }}
     .conf {{
       display: inline-block;
-      padding: 2px 6px;
-      border-radius: 4px;
-      font-size: 9.5px;
-      font-weight: 700;
-      letter-spacing: 0.05em;
+      font-family: "IBM Plex Mono", monospace;
+      padding: 2px 5px;
+      font-size: 9px;
+      font-weight: 600;
     }}
-    .conf-high {{ background: #dcfce7; color: #14532d; }}
-    .conf-medium {{ background: #fef3c7; color: #78350f; }}
-    a {{ color: #4338ca; text-decoration: none; font-weight: 600; white-space: nowrap; }}
-    a:hover {{ text-decoration: underline; }}
+    .conf-high {{ background: #111110; color: #F4F3EF; }}
+    .conf-medium {{ background: #DEDCD4; color: #111110; }}
+    a {{
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 10px;
+      font-weight: 600;
+      color: #D9381E;
+      text-decoration: none;
+      white-space: nowrap;
+    }}
     .dm-box {{
-      background: #f8fafc;
-      border: 1px solid #e2e8f0;
-      border-left: 3px solid #090b10;
-      border-radius: 4px;
-      padding: 12px 15px;
+      background: #FFFFFF;
+      border: 1px solid #111110;
+      border-left: 4px solid #D9381E;
+      padding: 11px 14px;
       font-size: 11.5px;
-      color: #1e293b;
+      color: #111110;
     }}
     .footer {{
-      margin-top: 14px;
-      padding-top: 10px;
-      border-top: 1px solid #e2e8f0;
+      padding: 9px 24px;
+      border-top: 1px solid #111110;
       display: flex;
       justify-content: space-between;
-      font-size: 10px;
-      color: #94a3b8;
+      font-family: "IBM Plex Mono", monospace;
+      font-size: 9.5px;
+      color: #5C5A54;
+      background: #ECEAE3;
     }}
-    .muted {{ color: #64748b; font-size: 11.5px; }}
+    .muted {{ font-size: 11.5px; color: #5C5A54; }}
     @media print {{
-      body {{ background: #ffffff; padding: 0; }}
-      .page {{ border: none; box-shadow: none; border-radius: 0; max-width: 100%; }}
+      body {{ background: #FFFFFF; padding: 0; }}
+      .page {{ max-width: 100%; border-width: 1px; }}
     }}
   </style>
 </head>
 <body>
   <div class="page">
+    <div class="topbar">
+      <span>CREATOR COMMERCE OPERATIONS // AUDIT BRIEF</span>
+      <span>PLATFORM: {platform} &nbsp;|&nbsp; ISSUED: {generated_at}</span>
+    </div>
+
     <div class="hero">
       <div>
-        <div class="eyebrow">Confidential Revenue Leakage Audit</div>
-        <h1>@{handle}<span class="platform-pill">{platform}</span></h1>
+        <div class="kicker">CONFIDENTIAL REVENUE LEAKAGE DOSSIER</div>
+        <h1>@{handle}</h1>
       </div>
       <div class="meta-right">
-        <div><strong>Prepared:</strong> {generated_at}</div>
-        <div><strong>Audit Window:</strong> Last {summary['lookback_days']} Days</div>
-        <div><strong>Sample:</strong> {summary['posts_scanned']} Posts &middot; {summary['total_comments_scanned']} Comments</div>
+        <div>WINDOW: LAST {summary['lookback_days']} DAYS</div>
+        <div>SAMPLE: {summary['posts_scanned']} POSTS / {summary['total_comments_scanned']} COMMENTS</div>
+        <div>MODEL: 15%-25% CONSERVATIVE CONVERSION</div>
       </div>
     </div>
 
-    <div class="body-wrap">
-      <div class="kpi-grid">
-        <div class="kpi">
-          <div class="kpi-label">Comments Audited</div>
-          <div class="kpi-value">{summary['total_comments_scanned']:,}</div>
-          <div class="kpi-sub">{summary['answered_comments_filtered']:,} already answered</div>
-        </div>
-        <div class="kpi accent">
-          <div class="kpi-label">Unanswered Buying Leads</div>
-          <div class="kpi-value">{summary['unanswered_buying_intent_count']:,}</div>
-          <div class="kpi-sub">Verified high/med intent</div>
-        </div>
-        <div class="kpi">
-          <div class="kpi-label">Est. Missed Orders</div>
-          <div class="kpi-value">{summary['est_missed_sales_low']}-{summary['est_missed_sales_high']}</div>
-          <div class="kpi-sub">15%-25% conversion model</div>
-        </div>
-        <div class="kpi emerald">
-          <div class="kpi-label">Est. Lost Commission</div>
-          <div class="kpi-value">${summary['est_commission_low']:,}-${summary['est_commission_high']:,}</div>
-          <div class="kpi-sub">${summary['avg_order_value']:.0f} AOV &middot; {comm_pct}% rate</div>
-        </div>
+    <div class="kpi-grid">
+      <div class="kpi">
+        <div class="kpi-label">01 / Audited</div>
+        <div class="kpi-val">{summary['total_comments_scanned']:,}</div>
+        <div class="kpi-sub">{summary['answered_comments_filtered']:,} answered filtered</div>
       </div>
+      <div class="kpi alert">
+        <div class="kpi-label">02 / Unanswered Leads</div>
+        <div class="kpi-val">{summary['unanswered_buying_intent_count']:,}</div>
+        <div class="kpi-sub">High + Med buying intent</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">03 / Missed Orders</div>
+        <div class="kpi-val">{summary['est_missed_sales_low']}-{summary['est_missed_sales_high']}</div>
+        <div class="kpi-sub">${summary['est_gmv_low']:,}-${summary['est_gmv_high']:,} Est. GMV</div>
+      </div>
+      <div class="kpi dark">
+        <div class="kpi-label">04 / Lost Commission</div>
+        <div class="kpi-val">${summary['est_commission_low']:,}-${summary['est_commission_high']:,}</div>
+        <div class="kpi-sub">${summary['avg_order_value']:.0f} AOV / {comm_pct}% rate</div>
+      </div>
+    </div>
 
+    <div class="content">
       <div class="section">
-        <h2>Top 5 Most-Requested Products</h2>
+        <h2>01 // Top 5 Most-Requested Products</h2>
         {items_html}
       </div>
 
       <div class="section">
-        <h2>Highest-Intent Unanswered Comment Samples</h2>
+        <h2>02 // Verified High-Intent Unanswered Samples</h2>
         <table>
           <thead>
             <tr>
-              <th style="width: 55%;">Viewer Comment</th>
-              <th style="width: 21%;">Requested Product</th>
-              <th style="width: 10%;">Signal</th>
-              <th style="width: 14%;">Reference</th>
+              <th style="width: 55%;">Viewer Inquiry</th>
+              <th style="width: 22%;">Product</th>
+              <th style="width: 11%;">Signal</th>
+              <th style="width: 12%;">Source</th>
             </tr>
           </thead>
           <tbody>
@@ -611,14 +603,14 @@ def render_html_report(summary: Dict[str, Any]) -> str:
       </div>
 
       <div class="section" style="margin-bottom: 0;">
-        <h2>Recommended Outreach Note</h2>
+        <h2>03 // Recommended Executive Outreach</h2>
         <div class="dm-box">{dm_html}</div>
       </div>
+    </div>
 
-      <div class="footer">
-        <span>Creator Missed Revenue Audit &middot; Confidential Executive Brief</span>
-        <span>Export via Print (Ctrl/Cmd + P) &rarr; Save as PDF</span>
-      </div>
+    <div class="footer">
+      <span>GENERATED BY CREATOR OPS COMMAND CENTER</span>
+      <span>PRINT (CTRL/CMD + P) -> SAVE AS PDF</span>
     </div>
   </div>
 </body>
