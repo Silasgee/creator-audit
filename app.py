@@ -431,9 +431,9 @@ def _run_pipeline() -> None:
         st.error("Authentication required. Please sign in again.")
         st.stop()
 
-    brightdata_token = _get_secret("BRIGHTDATA_API_KEY")
+    brightdata_api_key = _get_secret("BRIGHTDATA_API_KEY")
     ai_key = _get_secret("GEMINI_API_KEY" if provider == "gemini" else "OPENAI_API_KEY")
-    if not mock_mode and not brightdata_token:
+    if not mock_mode and not brightdata_api_key:
         st.error("Live mode requires BRIGHTDATA_API_KEY in Streamlit Secrets or the server environment.")
         return
     if not mock_mode and not ai_key:
@@ -466,7 +466,7 @@ def _run_pipeline() -> None:
             lookback_days=lookback_days,
             max_posts=max_posts,
             max_comments_per_post=max_comments,
-            brightdata_token=brightdata_token,
+            brightdata_api_key=brightdata_api_key,
             mock_mode=mock_mode,
             progress_cb=on_scrape,
         )
