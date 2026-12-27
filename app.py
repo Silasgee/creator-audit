@@ -3,7 +3,7 @@ app.py
 ------
 AI Operations Command Center for Creator Missed Revenue Audit.
 Editorial Swiss-technical UI: zero emojis, zero purple gradients, zero sidebar.
-Preserves all Apify, Gemini/OpenAI, and Pandas/Report functionality.
+Preserves all Bright Data, Gemini/OpenAI, and Pandas/Report functionality.
 """
 
 from __future__ import annotations
@@ -134,7 +134,7 @@ def _init_state() -> None:
             "INFO",
             "SYSTEM",
             "Operations Command Center initialized.",
-            "Ready for Sample Dataset execution or Live Apify + AI audit.",
+            "Ready for Sample Dataset execution or Live Bright Data + AI audit.",
         )
 
 
@@ -431,10 +431,10 @@ def _run_pipeline() -> None:
         st.error("Authentication required. Please sign in again.")
         st.stop()
 
-    apify_token = _get_secret("APIFY_API_TOKEN")
+    brightdata_token = _get_secret("BRIGHTDATA_API_KEY")
     ai_key = _get_secret("GEMINI_API_KEY" if provider == "gemini" else "OPENAI_API_KEY")
-    if not mock_mode and not apify_token:
-        st.error("Live mode requires APIFY_API_TOKEN in Streamlit Secrets or the server environment.")
+    if not mock_mode and not brightdata_token:
+        st.error("Live mode requires BRIGHTDATA_API_KEY in Streamlit Secrets or the server environment.")
         return
     if not mock_mode and not ai_key:
         st.error(f"Live mode requires {'GEMINI_API_KEY' if provider == 'gemini' else 'OPENAI_API_KEY'} in Streamlit Secrets or the server environment.")
@@ -466,7 +466,7 @@ def _run_pipeline() -> None:
             lookback_days=lookback_days,
             max_posts=max_posts,
             max_comments_per_post=max_comments,
-            apify_token=apify_token,
+            brightdata_token=brightdata_token,
             mock_mode=mock_mode,
             progress_cb=on_scrape,
         )
@@ -782,10 +782,10 @@ def _view_command(summary: Dict[str, Any] | None) -> None:
 
     selected_ai_secret = "GEMINI_API_KEY" if st.session_state["cfg_provider"] == "gemini" else "OPENAI_API_KEY"
     missing_keys = (not st.session_state["cfg_mock_mode"]) and (
-        not _get_secret("APIFY_API_TOKEN") or not _get_secret(selected_ai_secret)
+        not _get_secret("BRIGHTDATA_API_KEY") or not _get_secret(selected_ai_secret)
     )
     if missing_keys:
-        st.markdown('<div class="intervention-bar"><div class="int-title">HUMAN INTERVENTION REQUIRED // MISSING CREDENTIALS</div><div class="int-body">Add APIFY_API_TOKEN and the selected AI provider key in Streamlit Secrets or server environment variables, or turn Sample Mode back ON.</div></div>', unsafe_allow_html=True)
+        st.markdown('<div class="intervention-bar"><div class="int-title">HUMAN INTERVENTION REQUIRED // MISSING CREDENTIALS</div><div class="int-body">Add BRIGHTDATA_API_KEY and the selected AI provider key in Streamlit Secrets or server environment variables, or turn Sample Mode back ON.</div></div>', unsafe_allow_html=True)
     elif summary and summary["unanswered_buying_intent_count"] > 0:
         h_esc = html.escape(summary["creator_handle"])
         st.markdown(f'<div class="intervention-bar"><div class="int-title">ACTION REQUIRED // {summary["unanswered_buying_intent_count"]} UNANSWERED BUYER LEADS</div><div class="int-body">@{h_esc} has <b>${summary["est_gmv_low"]:,}-${summary["est_gmv_high"]:,}</b> in estimated untracked GMV. Open <b>04 / CAMPAIGNS</b> to export the 1-page dossier.</div></div>', unsafe_allow_html=True)
@@ -881,7 +881,7 @@ def _view_agents(summary: Dict[str, Any] | None) -> None:
     def pcls(s: str) -> str:
         return {"COMPLETED": "pill-ok", "RUNNING": "pill-run", "ERROR": "pill-err"}.get(s, "pill-idle")
 
-    apify_st = "CONFIGURED" if _get_secret("APIFY_API_TOKEN") else "MISSING (SAMPLE OK)"
+    brightdata_st = "CONFIGURED" if _get_secret("BRIGHTDATA_API_KEY") else "MISSING (SAMPLE OK)"
     selected_ai_key = _get_secret("GEMINI_API_KEY" if st.session_state["cfg_provider"] == "gemini" else "OPENAI_API_KEY")
     ai_st = "CONFIGURED" if selected_ai_key else "FALLBACK DEMO"
     model_st = "GEMINI-3.5-FLASH-LITE" if st.session_state["cfg_provider"] == "gemini" else "GPT-4O-MINI"
@@ -897,9 +897,9 @@ def _view_agents(summary: Dict[str, Any] | None) -> None:
             <div>
               <div class="agent-top"><span class="agent-id">AGENT-01 // SCRAPER.PY</span><span class="pill {pcls(states['EXTRACTION'])}">{states['EXTRACTION']}</span></div>
               <div class="agent-name">Extraction &amp; Thread Filter</div>
-              <div class="agent-desc">Pulls recent posts and nested comment threads via Apify and strips creator-replied comments before AI classification.</div>
+              <div class="agent-desc">Pulls recent posts and nested comment threads via Bright Data and strips creator-replied comments before AI classification.</div>
             </div>
-            <div class="agent-kv"><div>PLATFORM: {st.session_state['cfg_platform'].upper()}</div><div>APIFY TOKEN: {apify_st}</div><div>LATENCY: {lat1}</div></div>
+            <div class="agent-kv"><div>PLATFORM: {st.session_state['cfg_platform'].upper()}</div><div>APIFY TOKEN: {brightdata_st}</div><div>LATENCY: {lat1}</div></div>
           </div>
           <div class="agent-card">
             <div>
