@@ -216,6 +216,10 @@ st.markdown(
       .m-val.signal { color:var(--orange); }
       .m-sub { color:var(--muted); font-size:.7rem; margin-top:7px; line-height:1.4; }
 
+      .audit-setup { margin-top:18px; }
+      .audit-setup .stButton>button { min-height:46px!important; font-size:.94rem!important; }
+      .audit-setup .stTextInput input,.audit-setup .stSelectbox div[data-baseweb="select"]>div,.audit-setup .stNumberInput input { min-height:46px!important; }
+      .audit-setup .stToggle { padding-top:2px; }
       .frame-box { background:#fff; border:1px solid var(--line); border-radius:12px; padding:18px; margin-bottom:16px; box-shadow:var(--shadow); min-width:0; }
       .frame-box.dark { background:#fff; color:var(--ink); }
       .frame-head { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; border-bottom:1px solid var(--line); padding-bottom:12px; margin-bottom:14px; }
@@ -757,21 +761,24 @@ def _view_command(summary: Dict[str, Any] | None) -> None:
         unsafe_allow_html=True,
     )
 
-    c1, c2, c3, c4, c5 = st.columns([1.0, 1.4, 0.9, 1.2, 1.15])
+    st.markdown('<div class="frame-box audit-setup"><div class="frame-head"><span class="frame-title">Set up your audit</span><span class="frame-tag">Choose a profile and run the analysis</span></div>', unsafe_allow_html=True)
+    c1, c2 = st.columns([1, 2])
     with c1:
         st.session_state["cfg_platform"] = st.selectbox("Platform", ["Instagram", "TikTok"], index=0 if st.session_state["cfg_platform"] == "Instagram" else 1, key="cmd_plat")
     with c2:
-        st.session_state["cfg_handle"] = st.text_input("Target Creator Handle", value=st.session_state["cfg_handle"], placeholder="@username", key="cmd_handle")
+        st.session_state["cfg_handle"] = st.text_input("Creator username", value=st.session_state["cfg_handle"], placeholder="@username", key="cmd_handle")
+    c3, c4, c5 = st.columns([1, 1.2, 1.4])
     with c3:
-        st.session_state["cfg_lookback"] = st.number_input("Window (Days)", min_value=7, max_value=365, value=int(st.session_state["cfg_lookback"]), step=15, key="cmd_lookback")
+        st.session_state["cfg_lookback"] = st.number_input("Lookback period (days)", min_value=7, max_value=365, value=int(st.session_state["cfg_lookback"]), step=15, key="cmd_lookback")
     with c4:
         st.markdown("<div style='height: 22px;'></div>", unsafe_allow_html=True)
-        st.session_state["cfg_mock_mode"] = st.toggle("Sample Mode (30)", value=bool(st.session_state["cfg_mock_mode"]), key="cmd_mock")
+        st.session_state["cfg_mock_mode"] = st.toggle("Use sample data", value=bool(st.session_state["cfg_mock_mode"]), key="cmd_mock", help="Run with the built-in sample dataset instead of live platform data.")
     with c5:
         st.markdown("<div style='height: 22px;'></div>", unsafe_allow_html=True)
-        if st.button("EXECUTE AUDIT", type="primary", use_container_width=True, key="cmd_run"):
+        if st.button("Run audit", type="primary", use_container_width=True, key="cmd_run"):
             _run_pipeline()
             st.rerun()
+    st.markdown("</div>", unsafe_allow_html=True)
 
     selected_ai_secret = "GEMINI_API_KEY" if st.session_state["cfg_provider"] == "gemini" else "OPENAI_API_KEY"
     missing_keys = (not st.session_state["cfg_mock_mode"]) and (
@@ -1055,50 +1062,47 @@ def _view_campaigns(summary: Dict[str, Any] | None) -> None:
 
 
 def _view_intelligence(summary: Dict[str, Any] | None) -> None:
-    st.markdown('<div class="masthead"><div><div class="eyebrow">05 // OPERATIONAL DATA EXPLORER</div><h1 class="display-h1">Data Intelligence</h1></div><div class="masthead-meta"><div>INTERACTIVE ANALYTICS</div><div>SEARCHABLE LEAD LEDGER</div></div></div>', unsafe_allow_html=True)
+    st.markdown(
+        '<div class="masthead"><div><div class="eyebrow">05 // LEAD INTELLIGENCE</div>'
+        '<h1 class="display-h1">Buying-intent comments</h1></div>'
+        '<div class="masthead-meta"><div>UNANSWERED PRODUCT QUESTIONS</div>'
+        '<div>SEARCH, FILTER AND OPEN THE ORIGINAL POST</div></div></div>',
+        unsafe_allow_html=True,
+    )
 
     if not summary:
-        st.info("No dataset loaded. Execute an audit in 01 / COMMAND first.")
+        st.info("There are no audit results yet. Go to Overview and run an audit to populate the lead list.")
         return
 
     df = pd.DataFrame(st.session_state.get("flagged_comments", []))
-    c1, c2 = st.columns(2)
-    with c1:
-        st.markdown('<div class="frame-box"><div class="frame-head"><span class="frame-title">Missed Demand Velocity</span><span class="frame-tag">By Post Date</span></div>', unsafe_allow_html=True)
-        tfig = _chart_timeline(df)
-        if tfig.data:
-            st.plotly_chart(tfig, use_container_width=True, config={"displayModeBar": False})
-        else:
-            st.caption("No dated leads to plot.")
-        st.markdown("</div>", unsafe_allow_html=True)
-
-    with c2:
-        st.markdown('<div class="frame-box"><div class="frame-head"><span class="frame-title">Engagement vs. Intent Matrix</span><span class="frame-tag">Likes by Signal</span></div>', unsafe_allow_html=True)
-        sfig = _chart_scatter(df)
-        if sfig.data:
-            st.plotly_chart(sfig, use_container_width=True, config={"displayModeBar": False})
-        else:
-            st.caption("No leads to plot.")
-        st.markdown("</div>", unsafe_allow_html=True)
-
-    st.markdown('<div class="frame-box"><div class="frame-head"><span class="frame-title">Unanswered Buying-Intent Lead Ledger</span><span class="frame-tag">Filter &amp; Inspect</span></div>', unsafe_allow_html=True)
+    st.markdown(
+        '<div class="frame-box"><div class="frame-head">'
+        '<span class="frame-title">Lead comments</span>'
+        '<span class="frame-tag">The most important results, in one place</span></div>',
+        unsafe_allow_html=True,
+    )
     if df.empty:
-        st.caption("Zero unanswered buying-intent comments found.")
+        st.success("No unanswered buying-intent comments were found in this audit.")
     else:
-        f1, f2, f3 = st.columns([2.0, 1.1, 1.1])
+        f1, f2, f3 = st.columns([2, 1, 1])
         with f1:
-            q = st.text_input("Search Comment, Product, or Viewer", placeholder="sofa, lamp, hoops, link...", key="in_q")
+            q = st.text_input("Search comments", placeholder="Search a product, username or phrase…", key="in_q")
         with f2:
-            conf_sel = st.multiselect("Confidence", ["high", "medium"], default=["high", "medium"], key="in_c")
+            conf_sel = st.multiselect("Intent confidence", ["high", "medium"], default=["high", "medium"], key="in_c")
         with f3:
-            sort_opt = st.selectbox("Sort By", ["Highest Likes", "Newest Date", "High Confidence First"], key="in_s")
+            sort_opt = st.selectbox("Sort results", ["Highest Likes", "Newest Date", "High Confidence First"], key="in_s")
 
         vdf = df.copy()
         if conf_sel:
             vdf = vdf[vdf["confidence"].isin(conf_sel)]
         if q.strip():
             ql = q.strip().lower()
-            vdf = vdf[vdf["comment_text"].str.lower().str.contains(ql, na=False) | vdf["item_mentioned"].str.lower().str.contains(ql, na=False) | vdf["commenter_handle"].str.lower().str.contains(ql, na=False)]
+            search_mask = (
+                vdf["comment_text"].fillna("").astype(str).str.lower().str.contains(ql, na=False)
+                | vdf["item_mentioned"].fillna("").astype(str).str.lower().str.contains(ql, na=False)
+                | vdf["commenter_handle"].fillna("").astype(str).str.lower().str.contains(ql, na=False)
+            )
+            vdf = vdf[search_mask]
         if sort_opt == "Highest Likes":
             vdf = vdf.sort_values("likes", ascending=False)
         elif sort_opt == "Newest Date":
@@ -1106,22 +1110,52 @@ def _view_intelligence(summary: Dict[str, Any] | None) -> None:
         else:
             vdf = vdf.sort_values(["confidence", "likes"], ascending=[True, False])
 
-        st.caption(f"SHOWING {len(vdf)} OF {len(df)} LEADS")
+        st.caption(f"Showing {len(vdf):,} of {len(df):,} buying-intent comments")
+        display_df = vdf[["post_date", "commenter_handle", "comment_text", "item_mentioned", "confidence", "likes", "post_url"]].rename(
+            columns={
+                "post_date": "Date",
+                "commenter_handle": "Username",
+                "comment_text": "Comment",
+                "item_mentioned": "Product",
+                "confidence": "Intent",
+                "likes": "Likes",
+                "post_url": "Original post",
+            }
+        )
         st.dataframe(
-            vdf[["post_date", "commenter_handle", "comment_text", "item_mentioned", "confidence", "likes", "post_url"]],
+            display_df,
             use_container_width=True,
             hide_index=True,
+            height=min(720, max(300, 68 * min(len(display_df), 10) + 42)),
+            row_height=68,
             column_config={
-                "post_date": st.column_config.TextColumn("DATE", width="small"),
-                "commenter_handle": st.column_config.TextColumn("VIEWER", width="small"),
-                "comment_text": st.column_config.TextColumn("COMMENT", width="large"),
-                "item_mentioned": st.column_config.TextColumn("PRODUCT", width="medium"),
-                "confidence": st.column_config.TextColumn("SIGNAL", width="small"),
-                "likes": st.column_config.NumberColumn("LIKES", format="%d", width="small"),
-                "post_url": st.column_config.LinkColumn("SOURCE", display_text="OPEN ->", width="small"),
+                "Date": st.column_config.TextColumn(width="small"),
+                "Username": st.column_config.TextColumn(width="medium"),
+                "Comment": st.column_config.TextColumn(width="large"),
+                "Product": st.column_config.TextColumn(width="medium"),
+                "Intent": st.column_config.TextColumn(width="small"),
+                "Likes": st.column_config.NumberColumn(format="%d", width="small"),
+                "Original post": st.column_config.LinkColumn(display_text="Open post", width="small"),
             },
         )
     st.markdown("</div>", unsafe_allow_html=True)
+
+    with st.expander("View charts and demand patterns", expanded=False):
+        chart_left, chart_right = st.columns(2)
+        with chart_left:
+            st.markdown("**Missed demand over time**")
+            tfig = _chart_timeline(df)
+            if tfig.data:
+                st.plotly_chart(tfig, use_container_width=True, config={"displayModeBar": False})
+            else:
+                st.caption("There are no dated leads to chart.")
+        with chart_right:
+            st.markdown("**Engagement compared with buying intent**")
+            sfig = _chart_scatter(df)
+            if sfig.data:
+                st.plotly_chart(sfig, use_container_width=True, config={"displayModeBar": False})
+            else:
+                st.caption("There are no leads to chart.")
 
 
 def _view_log() -> None:
