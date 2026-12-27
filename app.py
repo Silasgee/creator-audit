@@ -291,6 +291,65 @@ st.markdown(
 )
 
 
+def _render_binary_boot_sequence() -> None:
+    """Show a short cinematic binary boot overlay before the audit begins."""
+    streams = [
+        "01001010 10110100 00101101 11001010 01010110 10100101",
+        "10100101 01011010 11010010 00101101 10101001 01010110",
+        "00110101 11001010 01010101 10100110 01101001 10010110",
+        "11010100 00101101 10101010 01010101 11001010 00110101",
+        "01011010 10100101 00110110 11001001 01010110 10101001",
+        "10101001 01100101 11010010 00101101 10100101 01011010",
+    ]
+    columns = "".join(
+        f'<div class="binary-column" style="--x:{x}%;--delay:{(i * -0.73):.2f}s">{html.escape(streams[i % len(streams)])}</div>'
+        for i, x in enumerate([3, 12, 22, 32, 43, 54, 65, 76, 87, 96])
+    )
+    overlay_html = f"""
+    <style>
+      .ops-boot {{ position:fixed; inset:0; z-index:999999; background:rgba(8,12,17,.97);
+        color:#E8EDF2; display:grid; place-items:center; overflow:hidden; font-family:ui-monospace,SFMono-Regular,Consolas,monospace; }}
+      .ops-boot:before {{ content:""; position:absolute; inset:0; pointer-events:none;
+        background:repeating-linear-gradient(0deg,transparent 0 3px,rgba(255,255,255,.035) 4px); }}
+      .ops-boot-grid {{ position:absolute; inset:-30%; opacity:.32; background-image:
+        linear-gradient(rgba(232,93,50,.12) 1px,transparent 1px),linear-gradient(90deg,rgba(232,93,50,.12) 1px,transparent 1px);
+        background-size:44px 44px; transform:perspective(500px) rotateX(58deg) scale(1.5); }}
+      .binary-column {{ position:absolute; left:var(--x); top:-45%; width:9%; color:#E85D32;
+        font-size:clamp(10px,1.1vw,15px); line-height:2.1; letter-spacing:.12em; opacity:.35;
+        overflow-wrap:anywhere; white-space:normal; animation:binary-fall 2.7s linear infinite; animation-delay:var(--delay); }}
+      .ops-boot-panel {{ position:relative; z-index:2; width:min(580px,84vw); padding:30px 34px;
+        border:1px solid rgba(232,93,50,.55); background:rgba(8,12,17,.88);
+        box-shadow:0 0 70px rgba(232,93,50,.12),inset 0 0 35px rgba(232,93,50,.035); }}
+      .ops-boot-kicker {{ color:#E85D32; font-size:11px; letter-spacing:.22em; }}
+      .ops-boot-title {{ margin:18px 0 8px; font-size:clamp(22px,4vw,34px); font-weight:700; letter-spacing:.04em; }}
+      .ops-boot-copy {{ color:#9AA6B2; font-size:12px; letter-spacing:.08em; }}
+      .ops-boot-track {{ height:3px; margin-top:27px; background:#26303A; overflow:hidden; }}
+      .ops-boot-track:after {{ content:""; display:block; height:100%; width:38%; background:#E85D32;
+        box-shadow:0 0 14px #E85D32; animation:boot-progress 2.1s ease-in-out forwards; }}
+      .ops-boot-status {{ display:flex; justify-content:space-between; margin-top:12px; color:#788692; font-size:10px; letter-spacing:.12em; }}
+      .ops-boot-dot {{ display:inline-block; width:6px; height:6px; margin-right:8px; background:#E85D32; border-radius:50%; animation:boot-pulse .8s infinite alternate; }}
+      @keyframes binary-fall {{ from {{ transform:translateY(0); }} to {{ transform:translateY(190vh); }} }}
+      @keyframes boot-progress {{ from {{ width:2%; }} to {{ width:100%; }} }}
+      @keyframes boot-pulse {{ to {{ opacity:.25; box-shadow:0 0 0 transparent; }} }}
+      @media(prefers-reduced-motion:reduce) {{ .binary-column,.ops-boot-track:after,.ops-boot-dot {{ animation:none!important; }} }}
+    </style>
+    <div class="ops-boot" role="status" aria-live="polite">
+      <div class="ops-boot-grid"></div>{columns}
+      <div class="ops-boot-panel">
+        <div class="ops-boot-kicker">CREATOR.OPS // SECURE EXECUTION</div>
+        <div class="ops-boot-title">INITIALIZING AUDIT SEQUENCE</div>
+        <div class="ops-boot-copy">Establishing data channels · Waking autonomous agents</div>
+        <div class="ops-boot-track"></div>
+        <div class="ops-boot-status"><span><i class="ops-boot-dot"></i> SYSTEM ONLINE</span><span>PLEASE WAIT</span></div>
+      </div>
+    </div>
+    """
+    boot_slot = st.empty()
+    boot_slot.markdown(overlay_html, unsafe_allow_html=True)
+    time.sleep(2.25)
+    boot_slot.empty()
+
+
 def _run_pipeline() -> None:
     mock_mode = bool(st.session_state["cfg_mock_mode"])
     platform = str(st.session_state["cfg_platform"])
@@ -313,6 +372,7 @@ def _run_pipeline() -> None:
         st.error(f"Live mode requires {'GEMINI_API_KEY' if provider == 'gemini' else 'OPENAI_API_KEY'} in Streamlit Secrets or the server environment.")
         return
 
+    _render_binary_boot_sequence()
     st.session_state["agent_states"] = {"EXTRACTION": "RUNNING", "CLASSIFIER": "QUEUED", "COMPILER": "QUEUED"}
     mode_tag = "SAMPLE" if mock_mode else "LIVE"
     _log_event(
