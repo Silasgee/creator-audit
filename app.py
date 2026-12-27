@@ -475,7 +475,7 @@ def _run_pipeline() -> None:
     max_posts = int(st.session_state["cfg_max_posts"])
     max_comments = int(st.session_state["cfg_max_comments"])
     provider = str(st.session_state["cfg_provider"])
-    model_name = "gemini-2.5-flash" if provider == "gemini" else "gpt-4o-mini"
+    model_name = "gemini-3.5-flash-lite" if provider == "gemini" else "gpt-4o-mini"
     if st.session_state.get("creator_ops_authenticated") is not True:
         st.error("Authentication required. Please sign in again.")
         st.stop()
@@ -903,7 +903,7 @@ def _view_agents(summary: Dict[str, Any] | None) -> None:
     apify_st = "CONFIGURED" if _get_secret("APIFY_API_TOKEN") else "MISSING (SAMPLE OK)"
     selected_ai_key = _get_secret("GEMINI_API_KEY" if st.session_state["cfg_provider"] == "gemini" else "OPENAI_API_KEY")
     ai_st = "CONFIGURED" if selected_ai_key else "FALLBACK DEMO"
-    model_st = "GEMINI-2.5-FLASH" if st.session_state["cfg_provider"] == "gemini" else "GPT-4O-MINI"
+    model_st = "GEMINI-3.5-FLASH-LITE" if st.session_state["cfg_provider"] == "gemini" else "GPT-4O-MINI"
     lat1 = f"{rm['scrape_s']}s" if "scrape_s" in rm else "--"
     lat2 = f"{rm['classify_s']}s" if "classify_s" in rm else "--"
     lat3 = f"{rm['compile_s']}s" if "compile_s" in rm else "--"
@@ -948,7 +948,7 @@ def _view_agents(summary: Dict[str, Any] | None) -> None:
     with r2:
         st.session_state["cfg_max_comments"] = st.number_input("Max Comments / Post", min_value=10, max_value=1000, value=int(st.session_state["cfg_max_comments"]), step=25, key="ag_mc")
     with r3:
-        pc = st.selectbox("AI Model", ["Google Gemini (gemini-2.5-flash)", "OpenAI (gpt-4o-mini)"], index=0 if st.session_state["cfg_provider"] == "gemini" else 1, key="ag_pr")
+        pc = st.selectbox("AI Model", ["Google Gemini (gemini-3.5-flash-lite)", "OpenAI (gpt-4o-mini)"], index=0 if st.session_state["cfg_provider"] == "gemini" else 1, key="ag_pr")
         st.session_state["cfg_provider"] = "gemini" if pc.startswith("Google") else "openai"
 
     st.caption("API credentials are loaded only from Streamlit Secrets or server environment variables. They are not entered or stored in the dashboard.")
@@ -975,7 +975,7 @@ def _view_workflow(summary: Dict[str, Any] | None) -> None:
     p_cnt = summary["posts_scanned"] if summary else "--"
     e_cnt = summary["answered_comments_filtered"] if summary else "--"
     i_cnt = len(summary["top_5_items"]) if summary else "--"
-    m_name = rm.get("model", "gemini-2.5-flash")
+    m_name = rm.get("model", "gemini-3.5-flash-lite")
 
     st.markdown(
         f"""
