@@ -806,6 +806,7 @@ def _view_command(summary: Dict[str, Any] | None) -> None:
     rev_v = f"{summary['currency_symbol']}{summary['est_commission_low']:,}-{summary['currency_symbol']}{summary['est_commission_high']:,}" if summary else "--"
     gmv_sub = f"{summary['currency_symbol']}{summary['est_gmv_opportunity']:,} lead opportunity" if summary else "Unanswered leads × AOV"
     filt_sub = f"{summary['answered_comments_filtered']} answered stripped" if summary else "Pre-LLM filter"
+    opportunity_v = gmv_sub.removesuffix(" lead opportunity") if summary else "--"
 
     st.markdown(
         f"""
@@ -813,7 +814,7 @@ def _view_command(summary: Dict[str, Any] | None) -> None:
           <div class="m-cell"><div class="m-kicker">01 / Posts Audited</div><div class="m-val">{posts_v}</div><div class="m-sub">{plat_upper} window</div></div>
           <div class="m-cell"><div class="m-kicker">02 / Comments Scanned</div><div class="m-val">{comm_v}</div><div class="m-sub">{filt_sub}</div></div>
           <div class="m-cell"><div class="m-kicker">03 / Buying Leads</div><div class="m-val signal">{lead_v}</div><div class="m-sub">Unanswered High + Med</div></div>
-          <div class="m-cell"><div class="m-kicker">04 / Revenue Opportunity</div><div class="m-val">{gmv_sub.split(" lead opportunity")[0] if summary else "--"}</div><div class="m-sub">{lead_v} unanswered buying leads × average order value</div></div>
+          <div class="m-cell"><div class="m-kicker">04 / Revenue Opportunity</div><div class="m-val">{opportunity_v}</div><div class="m-sub">{lead_v} unanswered buying leads × average order value</div></div>
           <div class="m-cell dark"><div class="m-kicker">05 / Expected Commission</div><div class="m-val">{rev_v}</div><div class="m-sub">{summary["currency_symbol"] if summary else "$"}{st.session_state['cfg_aov']} AOV / {st.session_state['cfg_comm_pct']}% rate</div></div>
         </div>
         """,
