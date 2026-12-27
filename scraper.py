@@ -1,7 +1,7 @@
 """
 scraper.py
 ----------
-Scrapes public Instagram or TikTok posts and comments via Apify,
+Scrapes public Instagram or TikTok posts and comments via Bright Data,
 detects whether the creator already replied, and provides a realistic
 30-comment Mock/Demo dataset for zero-credit local testing.
 """
@@ -13,13 +13,13 @@ import time
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from apify_client import ApifyClient
-from apify_client.errors import ApifyApiError
+import requests
 
-IG_POST_ACTOR = "apify/instagram-post-scraper"
-IG_COMMENT_ACTOR = "apify/instagram-comment-scraper"
-TT_POST_ACTOR = "clockworks/tiktok-scraper"
-TT_COMMENT_ACTOR = "clockworks/tiktok-comments-scraper"
+BRIGHTDATA_BASE_URL = "https://api.brightdata.com/datasets/v3"
+IG_POSTS_DATASET = "gd_lk5ns7kz21pck8jpis"
+IG_COMMENTS_DATASET = "gd_ltppn085pokosxh13"
+TT_POSTS_DATASET = "gd_lu702nij2f790tmv9h"
+TT_COMMENTS_DATASET = "gd_lkf2st302ap89utw5k"
 
 ProgressCallback = Optional[Callable[[float, str], None]]
 
@@ -72,7 +72,7 @@ def scrape_creator_comments(
     lookback_days: int = 180,
     max_posts: int = 25,
     max_comments_per_post: int = 100,
-    apify_token: str = "",
+    brightdata_api_key: str = "",
     mock_mode: bool = False,
     progress_cb: ProgressCallback = None,
 ) -> Dict[str, Any]:
@@ -87,32 +87,28 @@ def scrape_creator_comments(
             progress_cb=progress_cb,
         )
 
-    if not apify_token:
+    if not brightdata_api_key:
         raise ScraperError(
-            "Missing Apify API token. Add APIFY_API_TOKEN to Streamlit Secrets or the server environment, or enable Mock / Demo Mode."
+            "Missing Bright Data API key. Add BRIGHTDATA_API_KEY to Streamlit Secrets or the server environment, or enable Sample Mode."
         )
-
     if not normalize_handle(handle):
         raise ScraperError("Please enter a valid creator username/handle.")
 
-    client = ApifyClient(apify_token)
-    cutoff_dt = datetime.now(timezone.utc) - timedelta(days=lookback_days)
-
-    if platform.lower() == "instagram":
-        posts_scanned, all_comments = _scrape_instagram(
-            client=client,
+    platform_key = platform.lower().strip()
+    if platform_key == "instagram":
+        posts_scanned, all_comments = _scrape_brightdata_instagram(
+            api_key=brightdata_api_key,
             creator_handle=clean_handle,
-            cutoff_dt=cutoff_dt,
             lookback_days=lookback_days,
             max_posts=max_posts,
             max_comments_per_post=max_comments_per_post,
             progress_cb=progress_cb,
         )
-    elif platform.lower() == "tiktok":
-        posts_scanned, all_comments = _scrape_tiktok(
-            client=client,
+    elif platform_key == "tiktok":
+        posts_scanned, all_comments = _scrape_brightdata_tiktok(
+            api_key=brightdata_api_key,
             creator_handle=clean_handle,
-            cutoff_dt=cutoff_dt,
+            lookback_days=lookback_days,
             max_posts=max_posts,
             max_comments_per_post=max_comments_per_post,
             progress_cb=progress_cb,
@@ -122,14 +118,12 @@ def scrape_creator_comments(
 
     unanswered_comments = [c for c in all_comments if not c["creator_replied"]]
     answered_filtered = len(all_comments) - len(unanswered_comments)
-
     _emit(
         progress_cb,
         1.0,
-        f"Scraped {len(all_comments)} comments across {posts_scanned} posts "
+        f"Bright Data collected {len(all_comments)} comments across {posts_scanned} posts "
         f"({answered_filtered} creator-replied comments filtered out).",
     )
-
     return {
         "creator_handle": clean_handle,
         "platform": platform,
@@ -141,292 +135,312 @@ def scrape_creator_comments(
     }
 
 
-def _scrape_instagram(
-    client: ApifyClient,
+def _brightdata_headers(api_key: str) -> Dict[str, str]:
+    return {
+        "Authorization": f"Bearer {api_key}",
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+    }
+
+
+def _run_brightdata_job(
+    api_key: str,
+    dataset_id: str,
+    inputs: List[Dict[str, Any]],
+    progress_cb: ProgressCallback,
+    progress_start: float,
+    progress_end: float,
+    stage_label: str,
+    discover_by: str = "",
+    limit_per_input: Optional[int] = None,
+) -> List[Dict[str, Any]]:
+    """Trigger a Bright Data collection, poll its snapshot, and download JSON records."""
+    params: Dict[str, Any] = {
+        "dataset_id": dataset_id,
+        "notify": "false",
+        "include_errors": "true",
+    }
+    if discover_by:
+        params.update({"type": "discover_new", "discover_by": discover_by})
+
+    body: Dict[str, Any] = {"input": inputs}
+    if limit_per_input is not None:
+        body["limit_per_input"] = int(limit_per_input)
+
+    try:
+        response = requests.post(
+            f"{BRIGHTDATA_BASE_URL}/trigger",
+            params=params,
+            headers=_brightdata_headers(api_key),
+            json=body,
+            timeout=60,
+        )
+        if response.status_code in (401, 403):
+            raise ScraperError("Bright Data rejected the API key or its permissions. Check BRIGHTDATA_API_KEY in Streamlit Secrets.")
+        if response.status_code == 429:
+            raise ScraperError("Bright Data rate limit reached. Wait before starting another collection.")
+        response.raise_for_status()
+        payload = response.json()
+        snapshot_id = payload.get("snapshot_id")
+        if not snapshot_id:
+            raise ScraperError(f"Bright Data did not return a snapshot ID: {payload}")
+    except ScraperError:
+        raise
+    except requests.RequestException as exc:
+        detail = getattr(getattr(exc, "response", None), "text", "") or str(exc)
+        raise ScraperError(f"Bright Data request failed: {detail[:700]}") from exc
+    except ValueError as exc:
+        raise ScraperError("Bright Data returned an unreadable response when starting the collection.") from exc
+
+    for attempt in range(60):
+        try:
+            status_response = requests.get(
+                f"{BRIGHTDATA_BASE_URL}/progress/{snapshot_id}",
+                headers=_brightdata_headers(api_key),
+                timeout=30,
+            )
+            status_response.raise_for_status()
+            status_payload = status_response.json()
+        except (requests.RequestException, ValueError) as exc:
+            raise ScraperError(f"Could not check Bright Data collection progress: {exc}") from exc
+
+        status = str(status_payload.get("status", "")).lower()
+        pct = min(progress_end, progress_start + (progress_end - progress_start) * ((attempt + 1) / 60))
+        _emit(progress_cb, pct, f"{stage_label}: {status or 'processing'} ({attempt + 1}/60 checks)...")
+        if status == "ready":
+            break
+        if status in {"failed", "canceled", "cancelled"}:
+            message = status_payload.get("error_message") or status_payload.get("error") or "No error details provided."
+            raise ScraperError(f"Bright Data collection {status}: {message}")
+        time.sleep(5)
+    else:
+        raise ScraperError(f"Bright Data collection timed out. Snapshot {snapshot_id} may still finish in your Bright Data dashboard.")
+
+    try:
+        result_response = requests.get(
+            f"{BRIGHTDATA_BASE_URL}/snapshot/{snapshot_id}",
+            params={"format": "json"},
+            headers=_brightdata_headers(api_key),
+            timeout=90,
+        )
+        result_response.raise_for_status()
+        data = result_response.json()
+    except (requests.RequestException, ValueError) as exc:
+        raise ScraperError(f"Could not download Bright Data results: {exc}") from exc
+
+    if isinstance(data, dict):
+        data = data.get("data") or data.get("results") or []
+    if not isinstance(data, list):
+        raise ScraperError("Bright Data returned an unexpected result format.")
+    return [row for row in data if isinstance(row, dict) and not row.get("error")]
+
+
+def _username_from_url(value: Any) -> str:
+    if not isinstance(value, str):
+        return ""
+    match = re.search(r"(?:instagram\.com|tiktok\.com)/@?([^/?#]+)", value, re.IGNORECASE)
+    return normalize_handle(match.group(1)) if match else ""
+
+
+def _nested_reply_authors(replies: Any) -> set:
+    authors = set()
+    if not isinstance(replies, list):
+        return authors
+    for reply in replies:
+        if not isinstance(reply, dict):
+            continue
+        author = (
+            _username_from_url(reply.get("comment_user_url") or reply.get("user_url") or reply.get("url"))
+            or normalize_handle(
+                reply.get("comment_user")
+                or reply.get("username")
+                or reply.get("user_name")
+                or reply.get("ownerUsername")
+                or (reply.get("user") or {}).get("username", "")
+            )
+        )
+        if author:
+            authors.add(author)
+    return authors
+
+
+def _scrape_brightdata_instagram(
+    api_key: str,
     creator_handle: str,
-    cutoff_dt: datetime,
     lookback_days: int,
     max_posts: int,
     max_comments_per_post: int,
     progress_cb: ProgressCallback = None,
 ) -> Tuple[int, List[Dict[str, Any]]]:
-    _emit(progress_cb, 0.10, f"Fetching up to {max_posts} Instagram posts for @{creator_handle}...")
+    cutoff_dt = datetime.now(timezone.utc) - timedelta(days=lookback_days)
+    profile_url = f"https://www.instagram.com/{creator_handle}/"
+    _emit(progress_cb, 0.05, f"Bright Data: discovering up to {max_posts} Instagram posts for @{creator_handle}...")
 
-    post_input = {
-        "username": [creator_handle],
-        "resultsLimit": int(max_posts),
-        "onlyPostsNewerThan": f"{lookback_days} days",
-        "skipPinnedPosts": False,
-    }
-
-    try:
-        post_run = client.actor(IG_POST_ACTOR).call(run_input=post_input)
-        raw_posts = list(client.dataset(post_run.default_dataset_id).iterate_items())
-    except ApifyApiError as exc:
-        raise ScraperError(f"Apify Instagram post scraper error: {exc}") from exc
-    except Exception as exc:
-        raise ScraperError(f"Failed to fetch Instagram posts: {exc}") from exc
-
-    post_date_map: Dict[str, str] = {}
-    post_urls: List[str] = []
-
-    for item in raw_posts:
-        if item.get("error"):
-            continue
-        post_dt = _parse_iso_datetime(item.get("timestamp"))
-        if post_dt and post_dt < cutoff_dt:
-            continue
-
-        url = item.get("url")
-        if not url and item.get("shortCode"):
-            url = f"https://www.instagram.com/p/{item['shortCode']}/"
-        if not url:
-            continue
-
-        normalized_url = url.rstrip("/") + "/"
-        if normalized_url not in post_date_map:
-            post_urls.append(normalized_url)
-            post_date_map[normalized_url] = (
-                post_dt.strftime("%Y-%m-%d") if post_dt else "Unknown"
-            )
-
-        if len(post_urls) >= max_posts:
-            break
-
-    if not post_urls:
-        return 0, []
-
-    _emit(
-        progress_cb,
-        0.45,
-        f"Found {len(post_urls)} recent posts. Scraping comments and nested replies...",
+    raw_posts = _run_brightdata_job(
+        api_key=api_key,
+        dataset_id=IG_POSTS_DATASET,
+        inputs=[{
+            "url": profile_url,
+            "num_of_posts": int(max_posts),
+            "start_date": cutoff_dt.strftime("%m-%d-%Y"),
+            "end_date": datetime.now(timezone.utc).strftime("%m-%d-%Y"),
+        }],
+        progress_cb=progress_cb,
+        progress_start=0.08,
+        progress_end=0.38,
+        stage_label="Discovering Instagram posts",
+        discover_by="url",
+        limit_per_input=max_posts,
     )
 
-    comment_input = {
-        "directUrls": post_urls,
-        "resultsLimit": int(max_comments_per_post),
-        "includeNestedComments": True,
-    }
-
-    try:
-        comment_run = client.actor(IG_COMMENT_ACTOR).call(run_input=comment_input)
-        raw_comments = list(client.dataset(comment_run.default_dataset_id).iterate_items())
-    except ApifyApiError as exc:
-        raise ScraperError(f"Apify Instagram comment scraper error: {exc}") from exc
-    except Exception as exc:
-        raise ScraperError(f"Failed to fetch Instagram comments: {exc}") from exc
-
-    _emit(progress_cb, 0.85, "Processing Instagram comment threads & creator replies...")
-
-    replied_parent_ids = set()
-    for row in raw_comments:
-        if row.get("error"):
+    post_rows: List[Tuple[str, str]] = []
+    for row in raw_posts:
+        url = row.get("url") or row.get("post_url")
+        if not url:
+            shortcode = row.get("shortcode") or row.get("shortCode")
+            if shortcode:
+                url = f"https://www.instagram.com/p/{shortcode}/"
+        if not url:
             continue
-        author = normalize_handle(
-            row.get("ownerUsername") or (row.get("owner") or {}).get("username", "")
-        )
-        parent_id = row.get("parentCommentId") or row.get("repliesToId") or row.get("repliedToCommentId")
-        if parent_id and author == creator_handle:
-            replied_parent_ids.add(str(parent_id))
+        post_dt = _parse_iso_datetime(row.get("date_posted") or row.get("timestamp") or row.get("taken_at"))
+        if post_dt and post_dt < cutoff_dt:
+            continue
+        post_rows.append((str(url).rstrip("/") + "/", post_dt.strftime("%Y-%m-%d") if post_dt else "Unknown"))
+        if len(post_rows) >= max_posts:
+            break
 
-    normalized_comments: List[Dict[str, Any]] = []
+    if not post_rows:
+        return 0, []
+
+    _emit(progress_cb, 0.42, f"Found {len(post_rows)} posts. Collecting public comments and replies...")
+    raw_comments = _run_brightdata_job(
+        api_key=api_key,
+        dataset_id=IG_COMMENTS_DATASET,
+        inputs=[{"url": url} for url, _ in post_rows],
+        progress_cb=progress_cb,
+        progress_start=0.44,
+        progress_end=0.86,
+        stage_label="Collecting Instagram comments",
+        limit_per_input=max_comments_per_post,
+    )
+    post_dates = {url.rstrip("/"): date for url, date in post_rows}
+    normalized: List[Dict[str, Any]] = []
     seen_ids = set()
 
     for idx, row in enumerate(raw_comments):
-        if row.get("error"):
-            continue
-
-        parent_id = row.get("parentCommentId") or row.get("repliesToId") or row.get("repliedToCommentId")
-        if parent_id:
-            continue
-
-        text = (row.get("text") or "").strip()
+        text = str(row.get("comment") or row.get("text") or "").strip()
         if not text:
             continue
-
-        comment_id = str(row.get("id") or f"ig_{idx}")
+        comment_id = str(row.get("comment_id") or row.get("id") or f"bd_ig_{idx}")
         if comment_id in seen_ids:
             continue
         seen_ids.add(comment_id)
-
-        commenter = normalize_handle(
-            row.get("ownerUsername") or (row.get("owner") or {}).get("username", "")
+        commenter = (
+            _username_from_url(row.get("comment_user_url"))
+            or normalize_handle(row.get("comment_user") or row.get("username") or "")
         )
-        raw_post_url = (row.get("postUrl") or row.get("inputUrl") or "").rstrip("/") + "/"
-        post_date = post_date_map.get(raw_post_url)
+        post_url = str(row.get("post_url") or row.get("url") or "").rstrip("/")
+        post_date = post_dates.get(post_url, "")
+        comment_dt = _parse_iso_datetime(row.get("comment_date") or row.get("timestamp"))
         if not post_date:
-            c_dt = _parse_iso_datetime(row.get("timestamp"))
-            post_date = c_dt.strftime("%Y-%m-%d") if c_dt else "Unknown"
-
-        nested_replies = row.get("replies") or []
-        creator_in_nested = any(
-            normalize_handle(r.get("ownerUsername") or (r.get("owner") or {}).get("username", ""))
-            == creator_handle
-            for r in nested_replies
-            if isinstance(r, dict)
-        )
-
-        creator_replied = (
-            commenter == creator_handle
-            or creator_in_nested
-            or comment_id in replied_parent_ids
-        )
-
-        normalized_comments.append(
-            {
-                "comment_id": comment_id,
-                "post_url": raw_post_url if raw_post_url != "/" else "",
-                "post_date": post_date,
-                "commenter_handle": f"@{commenter}" if commenter else "@unknown",
-                "comment_text": text,
-                "likes": int(row.get("likesCount") or row.get("likes") or 0),
-                "creator_replied": bool(creator_replied),
-            }
-        )
-
-    return len(post_urls), normalized_comments
+            post_date = comment_dt.strftime("%Y-%m-%d") if comment_dt else "Unknown"
+        creator_replied = commenter == creator_handle or creator_handle in _nested_reply_authors(row.get("replies"))
+        normalized.append({
+            "comment_id": comment_id,
+            "post_url": post_url + "/" if post_url else "",
+            "post_date": post_date or "Unknown",
+            "commenter_handle": f"@{commenter}" if commenter else "@unknown",
+            "comment_text": text,
+            "likes": int(row.get("likes_number") or row.get("likes") or 0),
+            "creator_replied": bool(creator_replied),
+        })
+    return len(post_rows), normalized
 
 
-def _scrape_tiktok(
-    client: ApifyClient,
+def _scrape_brightdata_tiktok(
+    api_key: str,
     creator_handle: str,
-    cutoff_dt: datetime,
+    lookback_days: int,
     max_posts: int,
     max_comments_per_post: int,
     progress_cb: ProgressCallback = None,
 ) -> Tuple[int, List[Dict[str, Any]]]:
-    _emit(progress_cb, 0.10, f"Fetching up to {max_posts} TikTok videos for @{creator_handle}...")
-
-    post_input = {
-        "profiles": [creator_handle],
-        "resultsPerPage": int(max_posts),
-        "oldestPostDateUnified": cutoff_dt.strftime("%Y-%m-%d"),
-        "shouldDownloadVideos": False,
-        "shouldDownloadCovers": False,
-    }
-
-    try:
-        post_run = client.actor(TT_POST_ACTOR).call(run_input=post_input)
-        raw_posts = list(client.dataset(post_run.default_dataset_id).iterate_items())
-    except ApifyApiError as exc:
-        raise ScraperError(f"Apify TikTok post scraper error: {exc}") from exc
-    except Exception as exc:
-        raise ScraperError(f"Failed to fetch TikTok videos: {exc}") from exc
-
-    post_date_map: Dict[str, str] = {}
-    post_urls: List[str] = []
-
-    for item in raw_posts:
-        if item.get("error"):
-            continue
-        post_dt = _parse_iso_datetime(item.get("createTimeISO") or item.get("createTime"))
-        if post_dt and post_dt < cutoff_dt:
-            continue
-
-        url = item.get("webVideoUrl") or item.get("url")
-        if not url and item.get("id"):
-            url = f"https://www.tiktok.com/@{creator_handle}/video/{item['id']}"
+    cutoff_dt = datetime.now(timezone.utc) - timedelta(days=lookback_days)
+    profile_url = f"https://www.tiktok.com/@{creator_handle}"
+    _emit(progress_cb, 0.05, f"Bright Data: discovering up to {max_posts} TikTok videos for @{creator_handle}...")
+    raw_posts = _run_brightdata_job(
+        api_key=api_key,
+        dataset_id=TT_POSTS_DATASET,
+        inputs=[{"url": profile_url, "num_of_posts": int(max_posts)}],
+        progress_cb=progress_cb,
+        progress_start=0.08,
+        progress_end=0.38,
+        stage_label="Discovering TikTok posts",
+        discover_by="profile_url",
+        limit_per_input=max_posts,
+    )
+    post_rows: List[Tuple[str, str]] = []
+    for row in raw_posts:
+        url = row.get("url") or row.get("post_url")
+        if not url and row.get("video_id") or row.get("id"):
+            video_id = row.get("video_id") or row.get("id")
+            url = f"https://www.tiktok.com/@{creator_handle}/video/{video_id}"
         if not url:
             continue
-
-        if url not in post_date_map:
-            post_urls.append(url)
-            post_date_map[url] = post_dt.strftime("%Y-%m-%d") if post_dt else "Unknown"
-
-        if len(post_urls) >= max_posts:
+        post_dt = _parse_iso_datetime(row.get("date_posted") or row.get("create_time") or row.get("createTime"))
+        if post_dt and post_dt < cutoff_dt:
+            continue
+        post_rows.append((str(url), post_dt.strftime("%Y-%m-%d") if post_dt else "Unknown"))
+        if len(post_rows) >= max_posts:
             break
-
-    if not post_urls:
+    if not post_rows:
         return 0, []
 
-    _emit(
-        progress_cb,
-        0.45,
-        f"Found {len(post_urls)} recent TikTok videos. Scraping comments and replies...",
+    _emit(progress_cb, 0.42, f"Found {len(post_rows)} TikTok videos. Collecting public comments...")
+    raw_comments = _run_brightdata_job(
+        api_key=api_key,
+        dataset_id=TT_COMMENTS_DATASET,
+        inputs=[{"url": url} for url, _ in post_rows],
+        progress_cb=progress_cb,
+        progress_start=0.44,
+        progress_end=0.86,
+        stage_label="Collecting TikTok comments",
+        limit_per_input=max_comments_per_post,
     )
-
-    comment_input = {
-        "postURLs": post_urls,
-        "commentsPerPost": int(max_comments_per_post),
-        "maxRepliesPerComment": 10,
-    }
-
-    try:
-        comment_run = client.actor(TT_COMMENT_ACTOR).call(run_input=comment_input)
-        raw_comments = list(client.dataset(comment_run.default_dataset_id).iterate_items())
-    except ApifyApiError as exc:
-        raise ScraperError(f"Apify TikTok comment scraper error: {exc}") from exc
-    except Exception as exc:
-        raise ScraperError(f"Failed to fetch TikTok comments: {exc}") from exc
-
-    _emit(progress_cb, 0.85, "Processing TikTok comment threads & creator replies...")
-
-    replied_parent_ids = set()
-    for row in raw_comments:
-        if row.get("error"):
-            continue
-        author = normalize_handle(row.get("uniqueId") or (row.get("user") or {}).get("uniqueId", ""))
-        parent_id = row.get("repliesToId") or row.get("replyId")
-        if parent_id and str(parent_id) != "0" and author == creator_handle:
-            replied_parent_ids.add(str(parent_id))
-
-    normalized_comments: List[Dict[str, Any]] = []
+    post_dates = {url: date for url, date in post_rows}
+    normalized: List[Dict[str, Any]] = []
     seen_ids = set()
-
     for idx, row in enumerate(raw_comments):
-        if row.get("error"):
-            continue
-
-        parent_id = row.get("repliesToId") or row.get("replyId")
-        if parent_id and str(parent_id) != "0":
-            continue
-
-        text = (row.get("text") or "").strip()
+        text = str(row.get("comment") or row.get("text") or "").strip()
         if not text:
             continue
-
-        comment_id = str(row.get("cid") or row.get("id") or f"tt_{idx}")
+        comment_id = str(row.get("comment_id") or row.get("cid") or row.get("id") or f"bd_tt_{idx}")
         if comment_id in seen_ids:
             continue
         seen_ids.add(comment_id)
-
         commenter = normalize_handle(
-            row.get("uniqueId") or (row.get("user") or {}).get("uniqueId", "")
+            row.get("comment_user")
+            or row.get("username")
+            or row.get("user_name")
+            or row.get("unique_id")
+            or (row.get("user") or {}).get("unique_id", "")
         )
-        video_url = row.get("videoWebUrl") or row.get("submittedVideoUrl") or ""
-        post_date = post_date_map.get(video_url)
+        post_url = str(row.get("post_url") or row.get("url") or "")
+        post_date = post_dates.get(post_url, "")
+        comment_dt = _parse_iso_datetime(row.get("comment_date") or row.get("create_time") or row.get("timestamp"))
         if not post_date:
-            c_dt = _parse_iso_datetime(row.get("createTimeISO") or row.get("createTime"))
-            post_date = c_dt.strftime("%Y-%m-%d") if c_dt else "Unknown"
-
-        nested_replies = row.get("replies") or []
-        creator_in_nested = any(
-            normalize_handle(r.get("uniqueId") or (r.get("user") or {}).get("uniqueId", ""))
-            == creator_handle
-            for r in nested_replies
-            if isinstance(r, dict)
-        )
-
-        creator_replied = (
-            commenter == creator_handle
-            or creator_in_nested
-            or comment_id in replied_parent_ids
-        )
-
-        normalized_comments.append(
-            {
-                "comment_id": comment_id,
-                "post_url": video_url,
-                "post_date": post_date,
-                "commenter_handle": f"@{commenter}" if commenter else "@unknown",
-                "comment_text": text,
-                "likes": int(row.get("diggCount") or row.get("likes") or 0),
-                "creator_replied": bool(creator_replied),
-            }
-        )
-
-    return len(post_urls), normalized_comments
-
+            post_date = comment_dt.strftime("%Y-%m-%d") if comment_dt else "Unknown"
+        creator_replied = commenter == creator_handle or creator_handle in _nested_reply_authors(row.get("replies"))
+        normalized.append({
+            "comment_id": comment_id,
+            "post_url": post_url,
+            "post_date": post_date or "Unknown",
+            "commenter_handle": f"@{commenter}" if commenter else "@unknown",
+            "comment_text": text,
+            "likes": int(row.get("likes_number") or row.get("digg_count") or row.get("likes") or 0),
+            "creator_replied": bool(creator_replied),
+        })
+    return len(post_rows), normalized
 
 def _run_mock_scrape(
     platform: str,
