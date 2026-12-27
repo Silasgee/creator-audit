@@ -89,8 +89,7 @@ def scrape_creator_comments(
 
     if not apify_token:
         raise ScraperError(
-            "Missing Apify API token. Add APIFY_API_TOKEN to your .env file, "
-            "enter it in the sidebar, or enable Mock / Demo Mode."
+            "Missing Apify API token. Add APIFY_API_TOKEN to Streamlit Secrets or the server environment, or enable Mock / Demo Mode."
         )
 
     if not normalize_handle(handle):
