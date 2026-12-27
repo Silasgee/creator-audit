@@ -113,6 +113,9 @@ def _init_state() -> None:
         "cfg_max_comments": 100,
         "cfg_provider": "gemini",
         "cfg_aov": 75,
+        "cfg_currency": "USD",
+        "cfg_aov_usd": 75,
+        "cfg_aov_ngn": 75000,
         "cfg_comm_pct": 12,
         "scrape_result": None,
         "flagged_comments": [],
@@ -521,6 +524,7 @@ def _run_pipeline() -> None:
             lookback_days=lookback_days,
             avg_order_value=float(st.session_state["cfg_aov"]),
             commission_rate=float(st.session_state["cfg_comm_pct"]) / 100.0,
+            currency=st.session_state["cfg_currency"],
         )
         compile_s = round(time.perf_counter() - t2, 3)
         st.session_state["agent_states"]["COMPILER"] = "COMPLETED"
@@ -569,6 +573,7 @@ def _get_summary() -> Dict[str, Any] | None:
         lookback_days=int(st.session_state.get("lookback_days", 180)),
         avg_order_value=float(st.session_state["cfg_aov"]),
         commission_rate=float(st.session_state["cfg_comm_pct"]) / 100.0,
+        currency=st.session_state["cfg_currency"],
     )
 
 
@@ -788,7 +793,7 @@ def _view_command(summary: Dict[str, Any] | None) -> None:
         st.markdown('<div class="intervention-bar"><div class="int-title">HUMAN INTERVENTION REQUIRED // MISSING CREDENTIALS</div><div class="int-body">Add BRIGHTDATA_API_KEY and the selected AI provider key in Streamlit Secrets or server environment variables, or turn Sample Mode back ON.</div></div>', unsafe_allow_html=True)
     elif summary and summary["unanswered_buying_intent_count"] > 0:
         h_esc = html.escape(summary["creator_handle"])
-        st.markdown(f'<div class="intervention-bar"><div class="int-title">ACTION REQUIRED // {summary["unanswered_buying_intent_count"]} UNANSWERED BUYER LEADS</div><div class="int-body">@{h_esc} has <b>${summary["est_gmv_low"]:,}-${summary["est_gmv_high"]:,}</b> in estimated untracked GMV. Open <b>04 / CAMPAIGNS</b> to export the 1-page dossier.</div></div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="intervention-bar"><div class="int-title">ACTION REQUIRED // {summary["unanswered_buying_intent_count"]} UNANSWERED BUYER LEADS</div><div class="int-body">@{h_esc} has an estimated <b>{summary["currency_symbol"]}{summary["est_gmv_opportunity"]:,}</b> in revenue opportunity across unanswered buyer leads. Modeled recoverable GMV: {summary["currency_symbol"]}{summary["est_gmv_low"]:,}-{summary["currency_symbol"]}{summary["est_gmv_high"]:,}. Open <b>04 / CAMPAIGNS</b> for the dossier.</div></div>', unsafe_allow_html=True)
     elif summary:
         st.markdown('<div class="intervention-bar ok"><div class="int-title">STATUS NOMINAL // ZERO UNANSWERED BUYING LEADS</div><div class="int-body">All scanned product questions were already answered by the creator.</div></div>', unsafe_allow_html=True)
     else:
@@ -798,8 +803,8 @@ def _view_command(summary: Dict[str, Any] | None) -> None:
     comm_v = f"{summary['total_comments_scanned']:,}" if summary else "--"
     lead_v = f"{summary['unanswered_buying_intent_count']:,}" if summary else "--"
     ord_v = f"{summary['est_missed_sales_low']}-{summary['est_missed_sales_high']}" if summary else "--"
-    rev_v = f"${summary['est_commission_low']:,}-${summary['est_commission_high']:,}" if summary else "--"
-    gmv_sub = f"GMV ${summary['est_gmv_low']:,}-${summary['est_gmv_high']:,}" if summary else "15%-25% model"
+    rev_v = f"{summary['currency_symbol']}{summary['est_commission_low']:,}-{summary['currency_symbol']}{summary['est_commission_high']:,}" if summary else "--"
+    gmv_sub = f"{summary['currency_symbol']}{summary['est_gmv_opportunity']:,} lead opportunity" if summary else "Unanswered leads × AOV"
     filt_sub = f"{summary['answered_comments_filtered']} answered stripped" if summary else "Pre-LLM filter"
 
     st.markdown(
@@ -808,8 +813,8 @@ def _view_command(summary: Dict[str, Any] | None) -> None:
           <div class="m-cell"><div class="m-kicker">01 / Posts Audited</div><div class="m-val">{posts_v}</div><div class="m-sub">{plat_upper} window</div></div>
           <div class="m-cell"><div class="m-kicker">02 / Comments Scanned</div><div class="m-val">{comm_v}</div><div class="m-sub">{filt_sub}</div></div>
           <div class="m-cell"><div class="m-kicker">03 / Buying Leads</div><div class="m-val signal">{lead_v}</div><div class="m-sub">Unanswered High + Med</div></div>
-          <div class="m-cell"><div class="m-kicker">04 / Missed Orders</div><div class="m-val">{ord_v}</div><div class="m-sub">{gmv_sub}</div></div>
-          <div class="m-cell dark"><div class="m-kicker">05 / Lost Commission</div><div class="m-val">{rev_v}</div><div class="m-sub">${st.session_state['cfg_aov']} AOV / {st.session_state['cfg_comm_pct']}% rate</div></div>
+          <div class="m-cell"><div class="m-kicker">04 / Revenue Opportunity</div><div class="m-val">{gmv_sub.split(" lead opportunity")[0] if summary else "--"}</div><div class="m-sub">{lead_v} unanswered buying leads × average order value</div></div>
+          <div class="m-cell dark"><div class="m-kicker">05 / Expected Commission</div><div class="m-val">{rev_v}</div><div class="m-sub">{summary["currency_symbol"] if summary else "$"}{st.session_state['cfg_aov']} AOV / {st.session_state['cfg_comm_pct']}% rate</div></div>
         </div>
         """,
         unsafe_allow_html=True,
@@ -1002,9 +1007,15 @@ def _view_campaigns(summary: Dict[str, Any] | None) -> None:
         return
 
     st.markdown('<div class="frame-box"><div class="frame-head"><span class="frame-title">Affiliate Revenue Model &amp; Exports</span><span class="frame-tag">Updates Pitch &amp; HTML Live</span></div>', unsafe_allow_html=True)
+    currency = st.selectbox("Revenue currency", ["USD", "NGN"], index=0 if st.session_state["cfg_currency"] == "USD" else 1, key="cp_currency", help="USD is the default. Choose NGN to model values in Nigerian naira.")
+    st.session_state["cfg_currency"] = currency
+    aov_key = "cp_aov_usd" if currency == "USD" else "cp_aov_ngn"
+    aov_default = 75 if currency == "USD" else 75000
+    aov_min, aov_max, aov_step = (15, 500, 5) if currency == "USD" else (5000, 500000, 5000)
     s1, s2, s3, s4 = st.columns([1.25, 1.25, 1.0, 1.25])
     with s1:
-        st.session_state["cfg_aov"] = st.slider("Average Item Price (USD)", 15, 500, int(st.session_state["cfg_aov"]), 5, key="cp_aov")
+        st.session_state[aov_key] = st.slider(f"Average Item Price ({currency})", aov_min, aov_max, int(st.session_state.get(aov_key, aov_default)), aov_step, key=f"slider_{currency.lower()}")
+        st.session_state["cfg_aov"] = int(st.session_state[aov_key])
     with s2:
         st.session_state["cfg_comm_pct"] = st.slider("Affiliate Commission (%)", 2, 35, int(st.session_state["cfg_comm_pct"]), 1, key="cp_cm")
 
