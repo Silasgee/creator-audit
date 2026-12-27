@@ -309,7 +309,7 @@ if st.session_state.get("theme_dark", False):
         .stButton>button[kind="secondary"]:hover,.stDownloadButton>button[kind="secondary"]:hover { background:#223242!important; }
         [data-testid="stMetric"],[data-testid="stExpander"],[data-testid="stStatusWidget"],[data-testid="stDataFrame"],[data-testid="stTable"] { background:var(--surface)!important; border-color:var(--line)!important; color:var(--ink)!important; }
         [data-testid="stMetricLabel"],[data-testid="stCaptionContainer"],.stMarkdown p,.stMarkdown li { color:var(--muted); }
-        [data-testid="stMetricValue"],[data-testid="stMetricDelta] { color:var(--ink)!important; }
+        [data-testid="stMetricValue"],[data-testid="stMetricDelta"] { color:var(--ink)!important; }
         .os-topbar,.frame-box,.frame-head,.agent-card,.workflow-card,.report-card,.lead-card,.m-cell,.panel,.surface,.chart-card { background:var(--surface)!important; border-color:var(--line)!important; color:var(--ink)!important; }
         .display-h1,.os-brand,.frame-title,.section-title,.card-title,.m-val { color:var(--ink)!important; }
         .masthead,.frame-head,.section-head { border-color:var(--line)!important; }
