@@ -262,6 +262,28 @@ st.markdown(
       .proof-q { color:var(--ink); font-size:.88rem; font-weight:500; margin-bottom:7px; line-height:1.45; }
       .proof-meta { display:flex; flex-wrap:wrap; gap:10px; align-items:center; color:var(--muted); font-size:.7rem; }
       .proof-link { margin-left:auto; color:var(--orange)!important; font-weight:700; text-decoration:none; }
+      /* Ambient pixel motion: quiet corner detail, never blocks controls. */
+      .ambient-pixels { position:fixed; width:150px; height:150px; pointer-events:none; z-index:0; opacity:.62; overflow:hidden; }
+      .ambient-pixels.top-right { top:72px; right:18px; }
+      .ambient-pixels.bottom-left { bottom:18px; left:258px; }
+      .ambient-pixels span { position:absolute; width:5px; height:5px; border-radius:1px; background:#E85D32; opacity:0; animation:pixel-drift 7.5s ease-in-out infinite; }
+      .ambient-pixels span:nth-child(3n) { background:#AAB4C2; width:4px; height:4px; animation-duration:9s; }
+      .ambient-pixels span:nth-child(4n) { background:#F0A184; width:7px; height:7px; animation-duration:8.2s; }
+      .ambient-pixels span:nth-child(1) { left:12%; top:65%; animation-delay:-1s; }
+      .ambient-pixels span:nth-child(2) { left:28%; top:28%; animation-delay:-4s; }
+      .ambient-pixels span:nth-child(3) { left:48%; top:72%; animation-delay:-2.5s; }
+      .ambient-pixels span:nth-child(4) { left:67%; top:18%; animation-delay:-6s; }
+      .ambient-pixels span:nth-child(5) { left:82%; top:48%; animation-delay:-3s; }
+      .ambient-pixels span:nth-child(6) { left:18%; top:12%; animation-delay:-5s; }
+      .ambient-pixels span:nth-child(7) { left:56%; top:42%; animation-delay:-.5s; }
+      .ambient-pixels span:nth-child(8) { left:88%; top:82%; animation-delay:-7s; }
+      @keyframes pixel-drift {
+        0%,100% { transform:translate3d(0,8px,0) scale(.65); opacity:0; }
+        18% { opacity:.72; }
+        52% { transform:translate3d(13px,-15px,0) scale(1); opacity:.48; }
+        82% { opacity:.12; }
+      }
+      @media (prefers-reduced-motion: reduce) { .ambient-pixels span { animation:none!important; opacity:.22; } }
       pre { background:#F7F8FA!important; color:var(--ink)!important; border:1px solid var(--line)!important; border-radius:8px!important; }
     </style>
     """,
@@ -525,6 +547,11 @@ def _chart_scatter(df: pd.DataFrame) -> go.Figure:
 
 
 def _render_chrome(summary: Dict[str, Any] | None) -> None:
+    st.markdown(
+        '<div class="ambient-pixels top-right" aria-hidden="true">' + '<span></span>' * 8 + '</div>'
+        '<div class="ambient-pixels bottom-left" aria-hidden="true">' + '<span></span>' * 8 + '</div>',
+        unsafe_allow_html=True,
+    )
     rm = st.session_state.get("run_metrics")
     completed = sum(1 for value in st.session_state["agent_states"].values() if value == "COMPLETED")
     mode_str = "Sample data" if st.session_state["cfg_mock_mode"] else "Live connections"
