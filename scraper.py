@@ -161,7 +161,7 @@ def _scrape_instagram(
 
     try:
         post_run = client.actor(IG_POST_ACTOR).call(run_input=post_input)
-        raw_posts = list(client.dataset(post_run["defaultDatasetId"]).iterate_items())
+        raw_posts = list(client.dataset(post_run.default_dataset_id).iterate_items())
     except ApifyApiError as exc:
         raise ScraperError(f"Apify Instagram post scraper error: {exc}") from exc
     except Exception as exc:
@@ -210,7 +210,7 @@ def _scrape_instagram(
 
     try:
         comment_run = client.actor(IG_COMMENT_ACTOR).call(run_input=comment_input)
-        raw_comments = list(client.dataset(comment_run["defaultDatasetId"]).iterate_items())
+        raw_comments = list(client.dataset(comment_run.default_dataset_id).iterate_items())
     except ApifyApiError as exc:
         raise ScraperError(f"Apify Instagram comment scraper error: {exc}") from exc
     except Exception as exc:
@@ -307,7 +307,7 @@ def _scrape_tiktok(
 
     try:
         post_run = client.actor(TT_POST_ACTOR).call(run_input=post_input)
-        raw_posts = list(client.dataset(post_run["defaultDatasetId"]).iterate_items())
+        raw_posts = list(client.dataset(post_run.default_dataset_id).iterate_items())
     except ApifyApiError as exc:
         raise ScraperError(f"Apify TikTok post scraper error: {exc}") from exc
     except Exception as exc:
@@ -353,7 +353,7 @@ def _scrape_tiktok(
 
     try:
         comment_run = client.actor(TT_COMMENT_ACTOR).call(run_input=comment_input)
-        raw_comments = list(client.dataset(comment_run["defaultDatasetId"]).iterate_items())
+        raw_comments = list(client.dataset(comment_run.default_dataset_id).iterate_items())
     except ApifyApiError as exc:
         raise ScraperError(f"Apify TikTok comment scraper error: {exc}") from exc
     except Exception as exc:
