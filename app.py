@@ -799,13 +799,12 @@ def _view_command(summary: Dict[str, Any] | None) -> None:
             _run_pipeline()
             st.rerun()
 
+    selected_ai_secret = "GEMINI_API_KEY" if st.session_state["cfg_provider"] == "gemini" else "OPENAI_API_KEY"
     missing_keys = (not st.session_state["cfg_mock_mode"]) and (
-        not st.session_state["cfg_apify_token"]
-        or (st.session_state["cfg_provider"] == "gemini" and not st.session_state["cfg_gemini_key"])
-        or (st.session_state["cfg_provider"] == "openai" and not st.session_state["cfg_openai_key"])
+        not _get_secret("APIFY_API_TOKEN") or not _get_secret(selected_ai_secret)
     )
     if missing_keys:
-        st.markdown('<div class="intervention-bar"><div class="int-title">HUMAN INTERVENTION REQUIRED // MISSING CREDENTIALS</div><div class="int-body">Open <b>02 / AGENTS</b> to add Apify &amp; AI keys, or turn Sample Mode back ON.</div></div>', unsafe_allow_html=True)
+        st.markdown('<div class="intervention-bar"><div class="int-title">HUMAN INTERVENTION REQUIRED // MISSING CREDENTIALS</div><div class="int-body">Add APIFY_API_TOKEN and the selected AI provider key in Streamlit Secrets or server environment variables, or turn Sample Mode back ON.</div></div>', unsafe_allow_html=True)
     elif summary and summary["unanswered_buying_intent_count"] > 0:
         h_esc = html.escape(summary["creator_handle"])
         st.markdown(f'<div class="intervention-bar"><div class="int-title">ACTION REQUIRED // {summary["unanswered_buying_intent_count"]} UNANSWERED BUYER LEADS</div><div class="int-body">@{h_esc} has <b>${summary["est_gmv_low"]:,}-${summary["est_gmv_high"]:,}</b> in estimated untracked GMV. Open <b>04 / CAMPAIGNS</b> to export the 1-page dossier.</div></div>', unsafe_allow_html=True)
