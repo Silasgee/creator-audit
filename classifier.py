@@ -107,7 +107,7 @@ def classify_comments(
                 _classify_batch_gemini,
                 batch=batch,
                 api_key=api_key.strip(),
-                model_name=model_name or "gemini-2.5-flash",
+                model_name=model_name or "gemini-3.5-flash-lite",
             )
         elif provider.lower() == "openai":
             batch_results = _call_with_retries(
