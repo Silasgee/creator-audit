@@ -899,7 +899,7 @@ def _view_agents(summary: Dict[str, Any] | None) -> None:
               <div class="agent-name">Extraction &amp; Thread Filter</div>
               <div class="agent-desc">Pulls recent posts and nested comment threads via Bright Data and strips creator-replied comments before AI classification.</div>
             </div>
-            <div class="agent-kv"><div>PLATFORM: {st.session_state['cfg_platform'].upper()}</div><div>APIFY TOKEN: {brightdata_st}</div><div>LATENCY: {lat1}</div></div>
+            <div class="agent-kv"><div>PLATFORM: {st.session_state['cfg_platform'].upper()}</div><div>BRIGHT DATA KEY: {brightdata_st}</div><div>LATENCY: {lat1}</div></div>
           </div>
           <div class="agent-card">
             <div>
