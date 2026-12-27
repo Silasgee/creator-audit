@@ -382,7 +382,7 @@ def _scrape_brightdata_tiktok(
     post_rows: List[Tuple[str, str]] = []
     for row in raw_posts:
         url = row.get("url") or row.get("post_url")
-        if not url and row.get("video_id") or row.get("id"):
+        if not url and (row.get("video_id") or row.get("id")):
             video_id = row.get("video_id") or row.get("id")
             url = f"https://www.tiktok.com/@{creator_handle}/video/{video_id}"
         if not url:
