@@ -30,7 +30,7 @@ load_dotenv()
 st.set_page_config(
     page_title="CREATOR OPS // COMMAND CENTER",
     layout="wide",
-    initial_sidebar_state="collapsed",
+    initial_sidebar_state="expanded",
 )
 
 
