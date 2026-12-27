@@ -106,6 +106,7 @@ def build_audit_summary(
     lookback_days: int,
     avg_order_value: float = 75.0,
     commission_rate: float = 0.12,
+    currency: str = "USD",
 ) -> Dict[str, Any]:
     creator_handle = scrape_result["creator_handle"]
     platform = scrape_result["platform"]
@@ -122,6 +123,9 @@ def build_audit_summary(
     if est_sales_high < est_sales_low:
         est_sales_high = est_sales_low
 
+    currency = currency.upper() if currency.upper() in ("USD", "NGN") else "USD"
+    currency_symbol = "$" if currency == "USD" else "₦"
+    est_gmv_opportunity = int(round(unanswered_buying_count * avg_order_value))
     est_gmv_low = int(round(est_sales_low * avg_order_value))
     est_gmv_high = int(round(est_sales_high * avg_order_value))
     est_commission_low = int(round(est_gmv_low * commission_rate))
@@ -157,6 +161,7 @@ def build_audit_summary(
         est_gmv_low=est_gmv_low,
         est_gmv_high=est_gmv_high,
         top_items=top_items,
+        currency_symbol=currency_symbol,
     )
 
     summary = {
@@ -173,6 +178,9 @@ def build_audit_summary(
         "est_missed_sales_low": est_sales_low,
         "est_missed_sales_high": est_sales_high,
         "avg_order_value": float(avg_order_value),
+        "currency": currency,
+        "currency_symbol": currency_symbol,
+        "est_gmv_opportunity": est_gmv_opportunity,
         "commission_rate": float(commission_rate),
         "est_gmv_low": est_gmv_low,
         "est_gmv_high": est_gmv_high,
@@ -199,6 +207,7 @@ def generate_cold_dm_pitch(
     est_gmv_low: int,
     est_gmv_high: int,
     top_items: List[Tuple[str, int]],
+    currency_symbol: str = "$",
 ) -> str:
     window_label = (
         f"last {round(lookback_days / 30)} months"
@@ -223,7 +232,7 @@ def generate_cold_dm_pitch(
         f"and isolated {unanswered_buying_count} unanswered comments specifically asking where to buy items "
         f"including {top_item_str}.\n\n"
         f"Using a conservative 15% to 25% conversion model, that represents roughly {est_sales_low} to {est_sales_high} "
-        f"missed orders (approximately ${est_gmv_low:,} to ${est_gmv_high:,} in untracked GMV) "
+        f"missed orders (approximately {currency_symbol}{est_gmv_low:,} to {currency_symbol}{est_gmv_high:,} in modeled GMV) "
         f"left uncaptured in your comment section.\n\n"
         f"I compiled a 1-page briefing with the exact comments and direct source links. "
         f"Would you like me to send it across?"
@@ -258,8 +267,9 @@ def render_markdown_report(summary: Dict[str, Any]) -> str:
 - **Comments Processed:** {summary['total_comments_scanned']} ({summary['answered_comments_filtered']} creator-replied excluded)
 - **Unanswered Buying-Intent Leads:** {summary['unanswered_buying_intent_count']}
 - **Projected Missed Orders (15%-25%):** {summary['est_missed_sales_low']} - {summary['est_missed_sales_high']}
-- **Projected Untracked GMV (@ ${summary['avg_order_value']:.0f} AOV):** ${summary['est_gmv_low']:,} - ${summary['est_gmv_high']:,}
-- **Projected Lost Commission ({summary['commission_rate']*100:.0f}%):** ${summary['est_commission_low']:,} - ${summary['est_commission_high']:,}
+- **Revenue Opportunity Across All Unanswered Leads:** {summary['currency_symbol']}{summary['est_gmv_opportunity']:,}
+- **Modeled Recoverable GMV (15%-25% conversion, {summary['currency_symbol']}{summary['avg_order_value']:.0f} AOV):** {summary['currency_symbol']}{summary['est_gmv_low']:,} - {summary['currency_symbol']}{summary['est_gmv_high']:,}
+- **Expected Commission ({summary['commission_rate']*100:.0f}%):** {summary['currency_symbol']}{summary['est_commission_low']:,} - {summary['currency_symbol']}{summary['est_commission_high']:,}
 
 ## Top 5 Most-Requested Products
 {items_md}
@@ -570,12 +580,13 @@ def render_html_report(summary: Dict[str, Any]) -> str:
       <div class="kpi">
         <div class="kpi-label">03 / Missed Orders</div>
         <div class="kpi-val">{summary['est_missed_sales_low']}-{summary['est_missed_sales_high']}</div>
-        <div class="kpi-sub">${summary['est_gmv_low']:,}-${summary['est_gmv_high']:,} Est. GMV</div>
+        <div class="kpi-sub">{summary['currency_symbol']}{summary['est_gmv_opportunity']:,} total lead opportunity</div>
+        <div class="kpi-sub">{summary['currency_symbol']}{summary['est_gmv_low']:,}-{summary['currency_symbol']}{summary['est_gmv_high']:,} modeled GMV</div>
       </div>
       <div class="kpi dark">
         <div class="kpi-label">04 / Lost Commission</div>
-        <div class="kpi-val">${summary['est_commission_low']:,}-${summary['est_commission_high']:,}</div>
-        <div class="kpi-sub">${summary['avg_order_value']:.0f} AOV / {comm_pct}% rate</div>
+        <div class="kpi-val">{summary['currency_symbol']}{summary['est_commission_low']:,}-{summary['currency_symbol']}{summary['est_commission_high']:,}</div>
+        <div class="kpi-sub">{summary['currency_symbol']}{summary['avg_order_value']:.0f} AOV / {comm_pct}% rate</div>
       </div>
     </div>
 
