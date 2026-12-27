@@ -104,6 +104,7 @@ def _log_event(level: str, actor: str, message: str, detail: str = "") -> None:
 def _init_state() -> None:
     defaults: Dict[str, Any] = {
         "active_view": "COMMAND",
+        "theme_dark": False,
         "cfg_mock_mode": True,
         "cfg_platform": "Instagram",
         "cfg_handle": "@claire.living",
@@ -289,6 +290,48 @@ st.markdown(
     """,
     unsafe_allow_html=True,
 )
+
+
+if st.session_state.get("theme_dark", False):
+    st.markdown(
+        """
+        <style>
+        :root { --canvas:#0B1118; --surface:#121B25; --surface-soft:#172330; --ink:#E7EDF4; --muted:#9AA8B8; --line:#293746; --orange:#F07850; --orange-soft:#38241F; --green:#42B883; --red:#F07178; --shadow:0 8px 28px rgba(0,0,0,.24); }
+        html,body,.stApp,[data-testid="stAppViewContainer"] { background:var(--canvas)!important; color:var(--ink)!important; }
+        header[data-testid="stHeader"] { background:rgba(11,17,24,.94)!important; }
+        [data-testid="stSidebar"] { background:#101923!important; border-right:1px solid var(--line)!important; }
+        [data-testid="stSidebar"] .stButton>button { color:#C1CBD6!important; }
+        [data-testid="stSidebar"] .stButton>button:hover { background:#1B2936!important; border-color:#2C3B4B!important; color:#fff!important; }
+        [data-testid="stSidebar"] .stButton>button[kind="primary"] { background:#38241F!important; border-color:#654033!important; color:#FF9A78!important; }
+        .stTextInput input,.stNumberInput input,.stSelectbox div[data-baseweb="select"]>div,.stMultiSelect div[data-baseweb="select"]>div { background:#172330!important; color:var(--ink)!important; border-color:#344454!important; }
+        .stTextInput label,.stNumberInput label,.stSelectbox label,.stMultiSelect label,.stSlider label,.stToggle label,.stRadio label,.stCheckbox label { color:#B4C0CD!important; }
+        .stButton>button[kind="secondary"],.stDownloadButton>button[kind="secondary"] { background:#172330!important; border-color:#344454!important; color:#DCE5EE!important; }
+        .stButton>button[kind="secondary"]:hover,.stDownloadButton>button[kind="secondary"]:hover { background:#223242!important; }
+        [data-testid="stMetric"],[data-testid="stExpander"],[data-testid="stStatusWidget"],[data-testid="stDataFrame"],[data-testid="stTable"] { background:var(--surface)!important; border-color:var(--line)!important; color:var(--ink)!important; }
+        [data-testid="stMetricLabel"],[data-testid="stCaptionContainer"],.stMarkdown p,.stMarkdown li { color:var(--muted); }
+        [data-testid="stMetricValue"],[data-testid="stMetricDelta] { color:var(--ink)!important; }
+        .os-topbar,.frame-box,.frame-head,.agent-card,.workflow-card,.report-card,.lead-card,.m-cell,.panel,.surface,.chart-card { background:var(--surface)!important; border-color:var(--line)!important; color:var(--ink)!important; }
+        .display-h1,.os-brand,.frame-title,.section-title,.card-title,.m-val { color:var(--ink)!important; }
+        .masthead,.frame-head,.section-head { border-color:var(--line)!important; }
+        .masthead-meta,.frame-tag,.m-sub,.muted,.eyebrow-sub { color:var(--muted)!important; }
+        .m-cell.dark { background:#070C11!important; color:#F1F5F9!important; }
+        .intervention-bar { background:#2C211D!important; border-color:#A84E32!important; }
+        .intervention-bar .int-body { color:#E7C7BA!important; }
+        pre,code,[data-testid="stCode"] { background:#101923!important; color:#E7EDF4!important; border-color:var(--line)!important; }
+        [data-testid="stAlert"] { background:#172330!important; color:var(--ink)!important; }
+        [data-testid="stPlotlyChart"] { filter:brightness(.92) contrast(1.02); }
+        div[data-baseweb="select"] svg { fill:#C7D1DC!important; }
+        hr { border-color:var(--line)!important; }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+else:
+    st.markdown(
+        '<style>:root{--canvas:#F5F6F8;--surface:#FFFFFF;--surface-soft:#F8F9FB;--ink:#202936;--muted:#697586;--line:#E5E8ED;--orange:#E85D32;--orange-soft:#FFF1EB;}</style>',
+        unsafe_allow_html=True,
+    )
+
 
 
 def _render_binary_boot_sequence():
@@ -681,6 +724,12 @@ def _render_sidebar_navigation() -> None:
                 st.rerun()
         st.markdown(
             '<div style="height:1px;background:#E8EBEF;margin:22px 4px 14px"></div>'
+            '<div style="padding:0 8px 8px;font-size:.68rem;color:#98A2B3">PREFERENCES</div>',
+            unsafe_allow_html=True,
+        )
+        st.toggle("Dark mode", key="theme_dark", help="Switch Creator.OPS between light and dark workspaces.")
+        st.markdown(
+            '<div style="height:1px;background:#E8EBEF;margin:16px 4px 14px"></div>'
             '<div style="padding:0 8px 8px;font-size:.68rem;color:#98A2B3">PRIVATE WORKSPACE</div>',
             unsafe_allow_html=True,
         )
