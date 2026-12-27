@@ -81,8 +81,7 @@ def classify_comments(
     use_offline_demo = mock_fallback and not api_key.strip()
     if not use_offline_demo and not api_key.strip():
         raise ClassifierError(
-            f"Missing API key for {provider}. Add it to .env, enter it in the sidebar, "
-            "or enable Mock / Demo Mode."
+            f"Missing API key for {provider}. Add it to Streamlit Secrets or the server environment, or enable Mock / Demo Mode."
         )
 
     total_batches = (len(unanswered_comments) + BATCH_SIZE - 1) // BATCH_SIZE
