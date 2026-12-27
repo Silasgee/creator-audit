@@ -9,6 +9,7 @@ Preserves all Apify, Gemini/OpenAI, and Pandas/Report functionality.
 from __future__ import annotations
 
 import html
+import hmac
 import os
 import time
 from datetime import datetime, timezone
@@ -43,6 +44,43 @@ def _get_secret(key: str) -> str:
         return ""
 
 
+def _render_authentication_gate() -> bool:
+    """Fail closed until a valid server-side password is configured and supplied."""
+    expected = _get_secret("CREATOR_OPS_PASSWORD")
+    if not expected:
+        st.markdown(
+            '<div style="max-width:680px;margin:12vh auto 0;padding:28px;border:1.5px solid #111110;background:#FFFFFF;">'
+            '<div style="font-family:monospace;color:#D9381E;letter-spacing:.12em;font-size:.75rem;">CREATOR.OPS // PRIVATE INSTANCE</div>'
+            '<h1 style="font-family:Georgia,serif;font-weight:400;color:#111110;">Access is not configured</h1>'
+            '<p style="color:#5C5A54;">The app owner must add <code>CREATOR_OPS_PASSWORD</code> in Streamlit Community Cloud → App settings → Secrets, then restart the app.</p>'
+            '</div>',
+            unsafe_allow_html=True,
+        )
+        return False
+
+    if st.session_state.get("creator_ops_authenticated") is True:
+        return True
+
+    st.markdown(
+        '<div style="max-width:520px;margin:12vh auto 0;padding:30px;border:1.5px solid #111110;background:#FFFFFF;">'
+        '<div style="font-family:monospace;color:#D9381E;letter-spacing:.12em;font-size:.75rem;">CREATOR.OPS // PRIVATE INSTANCE</div>'
+        '<h1 style="font-family:Georgia,serif;font-weight:400;color:#111110;margin-bottom:4px;">Command Center</h1>'
+        '<p style="font-family:monospace;color:#5C5A54;font-size:.78rem;letter-spacing:.08em;">AUTHORIZED ACCESS ONLY</p>'
+        '</div>',
+        unsafe_allow_html=True,
+    )
+    with st.form("creator_ops_login"):
+        supplied = st.text_input("ACCESS PASSWORD", type="password")
+        submitted = st.form_submit_button("UNLOCK COMMAND CENTER", type="primary", use_container_width=True)
+    if submitted:
+        if hmac.compare_digest(supplied, expected):
+            st.session_state["creator_ops_authenticated"] = True
+            st.rerun()
+        else:
+            st.error("Incorrect password. Please try again.")
+    return False
+
+
 def _now_utc() -> str:
     return datetime.now(timezone.utc).strftime("%H:%M:%S UTC")
 
@@ -73,9 +111,6 @@ def _init_state() -> None:
         "cfg_max_posts": 25,
         "cfg_max_comments": 100,
         "cfg_provider": "gemini",
-        "cfg_apify_token": _get_secret("APIFY_API_TOKEN"),
-        "cfg_gemini_key": _get_secret("GEMINI_API_KEY"),
-        "cfg_openai_key": _get_secret("OPENAI_API_KEY"),
         "cfg_aov": 75,
         "cfg_comm_pct": 12,
         "scrape_result": None,
@@ -101,6 +136,9 @@ def _init_state() -> None:
             "Ready for Sample Dataset execution or Live Apify + AI audit.",
         )
 
+
+if not _render_authentication_gate():
+    st.stop()
 
 _init_state()
 
@@ -438,8 +476,18 @@ def _run_pipeline() -> None:
     max_comments = int(st.session_state["cfg_max_comments"])
     provider = str(st.session_state["cfg_provider"])
     model_name = "gemini-2.5-flash" if provider == "gemini" else "gpt-4o-mini"
-    apify_token = str(st.session_state["cfg_apify_token"])
-    ai_key = str(st.session_state["cfg_gemini_key"]) if provider == "gemini" else str(st.session_state["cfg_openai_key"])
+    if st.session_state.get("creator_ops_authenticated") is not True:
+        st.error("Authentication required. Please sign in again.")
+        st.stop()
+
+    apify_token = _get_secret("APIFY_API_TOKEN")
+    ai_key = _get_secret("GEMINI_API_KEY" if provider == "gemini" else "OPENAI_API_KEY")
+    if not mock_mode and not apify_token:
+        st.error("Live mode requires APIFY_API_TOKEN in Streamlit Secrets or the server environment.")
+        return
+    if not mock_mode and not ai_key:
+        st.error(f"Live mode requires {'GEMINI_API_KEY' if provider == 'gemini' else 'OPENAI_API_KEY'} in Streamlit Secrets or the server environment.")
+        return
 
     st.session_state["agent_states"] = {"EXTRACTION": "RUNNING", "CLASSIFIER": "QUEUED", "COMPILER": "QUEUED"}
     mode_tag = "SAMPLE" if mock_mode else "LIVE"
@@ -853,8 +901,9 @@ def _view_agents(summary: Dict[str, Any] | None) -> None:
     def pcls(s: str) -> str:
         return {"COMPLETED": "pill-ok", "RUNNING": "pill-run", "ERROR": "pill-err"}.get(s, "pill-idle")
 
-    apify_st = "CONFIGURED" if st.session_state["cfg_apify_token"] else "MISSING (SAMPLE OK)"
-    ai_st = "CONFIGURED" if ((st.session_state["cfg_provider"] == "gemini" and st.session_state["cfg_gemini_key"]) or (st.session_state["cfg_provider"] == "openai" and st.session_state["cfg_openai_key"])) else "FALLBACK DEMO"
+    apify_st = "CONFIGURED" if _get_secret("APIFY_API_TOKEN") else "MISSING (SAMPLE OK)"
+    selected_ai_key = _get_secret("GEMINI_API_KEY" if st.session_state["cfg_provider"] == "gemini" else "OPENAI_API_KEY")
+    ai_st = "CONFIGURED" if selected_ai_key else "FALLBACK DEMO"
     model_st = "GEMINI-2.5-FLASH" if st.session_state["cfg_provider"] == "gemini" else "GPT-4O-MINI"
     lat1 = f"{rm['scrape_s']}s" if "scrape_s" in rm else "--"
     lat2 = f"{rm['classify_s']}s" if "classify_s" in rm else "--"
@@ -893,7 +942,7 @@ def _view_agents(summary: Dict[str, Any] | None) -> None:
         unsafe_allow_html=True,
     )
 
-    st.markdown('<div class="frame-box"><div class="frame-head"><span class="frame-title">Runtime Parameters &amp; API Credentials</span><span class="frame-tag">Live Controls</span></div>', unsafe_allow_html=True)
+    st.markdown('<div class="frame-box"><div class="frame-head"><span class="frame-title">Runtime Parameters</span><span class="frame-tag">Server-side credentials</span></div>', unsafe_allow_html=True)
     r1, r2, r3 = st.columns(3)
     with r1:
         st.session_state["cfg_max_posts"] = st.number_input("Max Posts Cap", min_value=1, max_value=200, value=int(st.session_state["cfg_max_posts"]), step=5, key="ag_mp")
@@ -903,13 +952,7 @@ def _view_agents(summary: Dict[str, Any] | None) -> None:
         pc = st.selectbox("AI Model", ["Google Gemini (gemini-2.5-flash)", "OpenAI (gpt-4o-mini)"], index=0 if st.session_state["cfg_provider"] == "gemini" else 1, key="ag_pr")
         st.session_state["cfg_provider"] = "gemini" if pc.startswith("Google") else "openai"
 
-    k1, k2, k3 = st.columns(3)
-    with k1:
-        st.session_state["cfg_apify_token"] = st.text_input("Apify API Token", value=st.session_state["cfg_apify_token"], type="password", key="ag_ap")
-    with k2:
-        st.session_state["cfg_gemini_key"] = st.text_input("Gemini API Key", value=st.session_state["cfg_gemini_key"], type="password", key="ag_gm")
-    with k3:
-        st.session_state["cfg_openai_key"] = st.text_input("OpenAI API Key", value=st.session_state["cfg_openai_key"], type="password", key="ag_oa")
+    st.caption("API credentials are loaded only from Streamlit Secrets or server environment variables. They are not entered or stored in the dashboard.")
 
     b1, _ = st.columns([1.2, 2.8])
     with b1:
@@ -1144,6 +1187,12 @@ def _view_log() -> None:
 
 
 def main() -> None:
+    logout_col, _ = st.columns([1, 8])
+    with logout_col:
+        if st.button("LOG OUT", type="secondary", key="creator_ops_logout"):
+            st.session_state["creator_ops_authenticated"] = False
+            st.rerun()
+
     summary = _get_summary()
     _render_chrome(summary)
     v = st.session_state.get("active_view", "COMMAND")
