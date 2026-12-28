@@ -28,7 +28,7 @@ from scraper import ScraperError, scrape_creator_comments
 load_dotenv()
 
 st.set_page_config(
-    page_title="CREATOR OPS // COMMAND CENTER",
+    page_title="Creator.OPS | Social Commerce Intelligence",
     layout="wide",
     initial_sidebar_state="expanded",
 )
@@ -139,7 +139,7 @@ def _init_state() -> None:
             "INFO",
             "SYSTEM",
             "Operations Command Center initialized.",
-            "Ready for Sample Dataset execution or Live Bright Data + AI audit.",
+            "Ready for live Bright Data and AI audits.",
         )
 
 
@@ -221,10 +221,6 @@ st.markdown(
       .m-val.signal { color:var(--orange); }
       .m-sub { color:var(--muted); font-size:.7rem; margin-top:7px; line-height:1.4; }
 
-      .audit-setup { margin-top:18px; }
-      .audit-setup .stButton>button { min-height:46px!important; font-size:.94rem!important; }
-      .audit-setup .stTextInput input,.audit-setup .stSelectbox div[data-baseweb="select"]>div,.audit-setup .stNumberInput input { min-height:46px!important; }
-      .audit-setup .stToggle { padding-top:2px; }
       .frame-box { background:#fff; border:1px solid var(--line); border-radius:12px; padding:18px; margin-bottom:16px; box-shadow:var(--shadow); min-width:0; }
       .frame-box.dark { background:#fff; color:var(--ink); }
       .frame-head { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; border-bottom:1px solid var(--line); padding-bottom:12px; margin-bottom:14px; }
@@ -307,8 +303,6 @@ st.markdown(
       .stTextInput input { background:#FFFFFF!important; color:#202936!important; }
       [data-testid="stAlert"] { background:#F7F8FA!important; border:1px solid #E5E8ED!important; color:#344054!important; }
       [data-testid="stAlert"] p,[data-testid="stAlert"] div { color:#344054!important; }
-      .audit-setup { background:transparent!important; border:0!important; box-shadow:none!important; padding:0!important; margin:0 0 18px!important; }
-      .audit-setup .stButton>button { min-height:46px!important; }
 
       /* Workspace shell: searchable navigation and tool-directory cards */
       .os-topbar{display:flex!important;margin-bottom:22px!important;border-radius:10px!important;padding:10px 14px!important}
@@ -324,8 +318,15 @@ st.markdown(
       [data-testid="stSidebar"] .stTextInput input{font-size:.82rem!important}
       .workspace-heading{margin-bottom:8px}
       @media(max-width:700px){.tool-card{min-height:130px;padding:16px}}
-      .workspace-heading .workspace-profile{display:none!important}
       .sidebar-brand-name{font-size:1.02rem!important;font-weight:800!important}
+      .workspace-heading{padding:4px 0 28px!important}
+      .section-intro{margin:24px 0 14px!important}
+      .stSelectbox div[data-baseweb="select"]>div{min-height:46px!important;background:#fff!important;color:#202936!important}
+      .stSelectbox div[data-baseweb="select"] span{color:#202936!important}
+      .stSelectbox div[data-baseweb="select"] svg{fill:#596579!important}
+      .stTextInput input{min-height:46px!important}
+      .workspace-metrics .m-cell{min-height:126px}
+      .workspace-heading .workspace-subtitle{max-width:680px}
 </style>
     """,
     unsafe_allow_html=True,
@@ -710,7 +711,7 @@ def _view_tools(summary: Dict[str, Any] | None) -> None:
     st.markdown(
         '<div class="workspace-heading"><div><div class="eyebrow">CREATOR.OPS WORKSPACE</div>'
         '<h1 class="display-h1">All tools</h1><p class="workspace-subtitle">Everything you need to audit conversations and recover missed opportunities.</p></div>'
-        '<div class="workspace-profile"><span class="led led-ok"></span> Workspace active</div></div>',
+        '</div>',
         unsafe_allow_html=True,
     )
     tools = [
@@ -720,6 +721,9 @@ def _view_tools(summary: Dict[str, Any] | None) -> None:
         ("WORKFLOW", "Audit workflow", "Understand each stage of the audit and run the pipeline.", "View workflow"),
         ("LOG", "Recent activity", "Review audit runs, system events and processing history.", "Open activity"),
     ]
+    query = st.session_state.get("workspace_search", "").strip().casefold()
+    if query:
+        tools = [item for item in tools if query in " ".join(item[1:3]).casefold()]
     cols = st.columns(2)
     for idx, (key, title, desc, action) in enumerate(tools):
         with cols[idx % 2]:
@@ -744,16 +748,14 @@ def _view_command(summary: Dict[str, Any] | None) -> None:
           <div>
             <div class="eyebrow">YOUR WORKSPACE</div>
             <h1 class="display-h1">Overview</h1>
-            <p class="workspace-subtitle">Find unanswered customer questions and turn missed conversations into opportunities.</p>
+            <p class="workspace-subtitle">Find the people asking to buy. Follow up before the conversation goes cold.</p>
           </div>
-          <div class="workspace-profile"><span class="led led-ok"></span> Workspace active</div>
         </div>
         """,
         unsafe_allow_html=True,
     )
 
-    st.markdown('<div class="section-intro"><div><h3>Start an audit</h3><p>Choose a social profile to scan for unanswered buying questions.</p></div></div>', unsafe_allow_html=True)
-    st.markdown('<div class="audit-setup">', unsafe_allow_html=True)
+    st.markdown('<div class="section-intro"><div><h3>Start an audit</h3><p>Scan public comments for unanswered product questions and buying intent.</p></div></div>', unsafe_allow_html=True)
     c1, c2, c3 = st.columns([1, 1.7, 1])
     with c1:
         st.session_state["cfg_platform"] = st.selectbox("Platform", ["Instagram", "TikTok"], index=0 if st.session_state["cfg_platform"] == "Instagram" else 1, key="cmd_plat")
@@ -764,7 +766,6 @@ def _view_command(summary: Dict[str, Any] | None) -> None:
     if st.button("Run live audit", type="primary", use_container_width=True, key="cmd_run"):
         _run_pipeline()
         st.rerun()
-    st.markdown("</div>", unsafe_allow_html=True)
 
     selected_ai_secret = "GEMINI_API_KEY" if st.session_state["cfg_provider"] == "gemini" else "OPENAI_API_KEY"
     missing_keys = (
@@ -838,9 +839,9 @@ def _view_agents(summary: Dict[str, Any] | None) -> None:
     def pcls(s: str) -> str:
         return {"COMPLETED": "pill-ok", "RUNNING": "pill-run", "ERROR": "pill-err"}.get(s, "pill-idle")
 
-    brightdata_st = "CONFIGURED" if _get_secret("BRIGHTDATA_API_KEY") else "MISSING (SAMPLE OK)"
+    brightdata_st = "CONFIGURED" if _get_secret("BRIGHTDATA_API_KEY") else "MISSING"
     selected_ai_key = _get_secret("GEMINI_API_KEY" if st.session_state["cfg_provider"] == "gemini" else "OPENAI_API_KEY")
-    ai_st = "CONFIGURED" if selected_ai_key else "FALLBACK DEMO"
+    ai_st = "CONFIGURED" if selected_ai_key else "NOT CONFIGURED"
     model_st = "GEMINI-3.5-FLASH-LITE" if st.session_state["cfg_provider"] == "gemini" else "GPT-4O-MINI"
     lat1 = f"{rm['scrape_s']}s" if "scrape_s" in rm else "--"
     lat2 = f"{rm['classify_s']}s" if "classify_s" in rm else "--"
