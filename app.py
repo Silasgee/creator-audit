@@ -139,7 +139,7 @@ def _init_state() -> None:
             "INFO",
             "SYSTEM",
             "Operations Command Center initialized.",
-            "Ready for live Bright Data and AI audits.",
+            "Live audit workspace initialized.",
         )
 
 
@@ -660,17 +660,8 @@ def _chart_scatter(df: pd.DataFrame) -> go.Figure:
 
 
 def _render_chrome(summary: Dict[str, Any] | None) -> None:
-    rm = st.session_state.get("run_metrics")
-    last_str = f"Last audit {rm['completed_at']} · {rm['total_s']}s" if rm else "Ready for a live audit"
-    st.markdown(
-        f"""
-        <div class="os-topbar">
-          <div class="os-left"><span class="os-brand">Creator.OPS</span></div>
-          <div class="os-right"><span>{last_str}</span></div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+    """No extra status strip; keep the workspace focused on the work."""
+    return
 
 
 
@@ -684,10 +675,10 @@ def _render_sidebar_navigation() -> None:
     ]
     with st.sidebar:
         st.markdown(
-            '<div class="sidebar-brand"><div class="sidebar-brand-mark">C</div><div><div class="sidebar-brand-name">Creator.OPS</div><div class="sidebar-brand-caption">CREATOR.OPS</div></div></div>',
+            '<div class="sidebar-brand"><div class="sidebar-brand-mark">C</div><div><div class="sidebar-brand-name">Creator.OPS</div><div class="sidebar-brand-caption">SOCIAL COMMERCE INTELLIGENCE</div></div></div>',
             unsafe_allow_html=True,
         )
-        st.text_input("Search everything", placeholder="Search tools and reports…", key="workspace_search")
+        st.text_input("Find a tool", placeholder="Search tools…", key="workspace_search")
         st.markdown('<div class="sidebar-section-label">WORKSPACE</div>', unsafe_allow_html=True)
         for key, label in modules:
             selected = st.session_state.get("active_view", "COMMAND") == key
@@ -709,7 +700,7 @@ def _render_sidebar_navigation() -> None:
 
 def _view_tools(summary: Dict[str, Any] | None) -> None:
     st.markdown(
-        '<div class="workspace-heading"><div><div class="eyebrow">CREATOR.OPS WORKSPACE</div>'
+        '<div class="workspace-heading"><div><div class="eyebrow">CREATOR.OPS TOOLS</div>'
         '<h1 class="display-h1">All tools</h1><p class="workspace-subtitle">Everything you need to audit conversations and recover missed opportunities.</p></div>'
         '</div>',
         unsafe_allow_html=True,
@@ -746,7 +737,7 @@ def _view_command(summary: Dict[str, Any] | None) -> None:
         f"""
         <div class="workspace-heading">
           <div>
-            <div class="eyebrow">YOUR WORKSPACE</div>
+            <div class="eyebrow">COMMENT INTELLIGENCE</div>
             <h1 class="display-h1">Overview</h1>
             <p class="workspace-subtitle">Find the people asking to buy. Follow up before the conversation goes cold.</p>
           </div>
