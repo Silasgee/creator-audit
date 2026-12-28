@@ -1131,19 +1131,51 @@ def _view_intelligence(summary: Dict[str, Any] | None) -> None:
     st.markdown("</div>", unsafe_allow_html=True)
 
     st.markdown(
-        f'<div style="margin:22px 0 8px"><div style="font-size:19px;font-weight:750;color:#202936">Review all scanned comments <span style="font-size:13px;font-weight:500;color:#7A8493">({len(raw_comments):,})</span></div><div style="font-size:13px;color:#697586;margin-top:5px">Every unanswered comment sent to the AI, including comments it did not qualify as buying leads.</div></div>',
+        f'<div style="margin:22px 0 8px"><div style="font-size:19px;font-weight:750;color:#202936">Review all scanned comments <span style="font-size:13px;font-weight:500;color:#7A8493">({len(raw_comments):,})</span></div><div style="font-size:13px;color:#697586;margin-top:5px">Search, filter and review comments in manageable pages.</div></div>',
         unsafe_allow_html=True,
     )
     if not raw_comments:
         st.caption("No unanswered comments are available for review in this audit.")
     else:
+        review_controls = st.columns([2.2, 1.25, 1])
+        with review_controls[0]:
+            review_query = st.text_input("Search comments", placeholder="Username or comment text…", key="review_comment_search")
+        with review_controls[1]:
+            review_filter = st.selectbox("Classification", ["All comments", "Qualified", "Not qualified"], key="review_comment_filter")
+        with review_controls[2]:
+            st.selectbox("Per page", [10, 20, 50], index=0, key="review_page_size")
+
         qualified_by_id = {
             str(item.get("comment_id", "")): item
             for item in st.session_state.get("flagged_comments", [])
         }
-        for idx, comment in enumerate(raw_comments):
+        reviewed_rows = []
+        q = review_query.strip().casefold()
+        for comment in raw_comments:
             comment_id = str(comment.get("comment_id", ""))
             qualified = qualified_by_id.get(comment_id)
+            username = str(comment.get("commenter_handle") or "Unknown account")
+            body = str(comment.get("comment_text") or "")
+            if review_filter == "Qualified" and not qualified:
+                continue
+            if review_filter == "Not qualified" and qualified:
+                continue
+            if q and q not in username.casefold() and q not in body.casefold():
+                continue
+            reviewed_rows.append((comment, qualified))
+
+        page_size = int(st.session_state["review_page_size"])
+        total_filtered = len(reviewed_rows)
+        page_count = max(1, (total_filtered + page_size - 1) // page_size)
+        if st.session_state.get("review_comment_page", 1) > page_count:
+            st.session_state["review_comment_page"] = page_count
+        if st.session_state.get("review_comment_page", 1) < 1:
+            st.session_state["review_comment_page"] = 1
+        current_page = int(st.session_state.get("review_comment_page", 1))
+        page_rows = reviewed_rows[(current_page - 1) * page_size:current_page * page_size]
+        st.caption(f"Showing {len(page_rows)} of {total_filtered:,} matching comments · Page {current_page} of {page_count}")
+
+        for idx, (comment, qualified) in enumerate(page_rows):
             username = str(comment.get("commenter_handle") or "Unknown account")
             body = str(comment.get("comment_text") or "")
             caption = str(comment.get("post_caption") or "")
@@ -1168,6 +1200,19 @@ def _view_intelligence(summary: Dict[str, Any] | None) -> None:
                     st.write(caption)
             if post_url.startswith(("https://", "http://")):
                 st.markdown(f'<a href="{html.escape(post_url, quote=True)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;color:#B84A2B;font-size:12px;font-weight:650;text-decoration:none;margin:0 0 12px">Open original post ↗</a>', unsafe_allow_html=True)
+
+        if page_count > 1:
+            prev_col, page_col, next_col = st.columns([1, 2, 1])
+            with prev_col:
+                if st.button("← Previous", disabled=current_page <= 1, use_container_width=True, key="review_prev_page"):
+                    st.session_state["review_comment_page"] = current_page - 1
+                    st.rerun()
+            with page_col:
+                st.markdown(f'<div style="text-align:center;padding:9px;color:#697586;font-size:13px">Page {current_page} of {page_count}</div>', unsafe_allow_html=True)
+            with next_col:
+                if st.button("Next →", disabled=current_page >= page_count, use_container_width=True, key="review_next_page"):
+                    st.session_state["review_comment_page"] = current_page + 1
+                    st.rerun()
 
     with st.expander("View charts and demand patterns", expanded=False):
         chart_left, chart_right = st.columns(2)
