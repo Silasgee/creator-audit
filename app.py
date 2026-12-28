@@ -297,6 +297,16 @@ st.markdown(
       .sidebar-brand{padding:8px 10px 28px}.sidebar-brand-name{font-size:1.2rem;font-weight:800;letter-spacing:-.055em;color:var(--ink)}.sidebar-brand-name span{color:var(--orange)}.sidebar-brand-caption{font-size:.61rem;letter-spacing:.09em;color:#8993A1;margin-top:5px}.sidebar-section-label{padding:0 10px 10px;font-size:.65rem;font-weight:700;color:#98A2B3;letter-spacing:.1em}.sidebar-bottom{height:1px;background:var(--line);margin:24px 4px 16px}.workspace-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:8px 0 24px}.workspace-subtitle,.section-intro p{color:var(--muted);font-size:.88rem;margin:7px 0 0}.workspace-profile{font-size:.76rem;color:var(--muted);background:#fff;border:1px solid var(--line);border-radius:20px;padding:8px 12px}.section-intro{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin:22px 0 12px}.section-intro h3{font-size:1.02rem;font-weight:700;letter-spacing:-.025em;margin:0;color:var(--ink)}.section-intro p{font-size:.78rem;margin-top:4px}.snapshot-date{font-size:.72rem;color:var(--muted)}.workspace-metrics{grid-template-columns:repeat(4,minmax(0,1fr));margin:12px 0 18px}.workspace-metrics .m-cell{padding:18px}.empty-state{padding:38px 18px;text-align:center;background:var(--surface-soft);border:1px dashed var(--line);border-radius:10px}.empty-state-title{font-weight:700;color:var(--ink);font-size:.95rem}.empty-state p{font-size:.8rem;color:var(--muted);margin:7px 0 0}.revenue-highlight{padding:12px 4px 20px}.revenue-number{font-size:2rem;font-weight:750;letter-spacing:-.05em;color:var(--orange);margin:10px 0}.audit-setup{margin-top:0}.audit-setup .stButton>button{min-height:44px!important}.os-topbar{display:none}.ambient-pixels{display:none}
       @media(max-width:900px){.workspace-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.workspace-heading{display:block}.workspace-profile{display:inline-block;margin-top:12px}}
       @media(max-width:560px){.workspace-metrics{grid-template-columns:1fr}}
+
+      /* Streamlit theme normalization and audit form cleanup */
+      [data-baseweb="select"] > div { background:#FFFFFF!important; color:#202936!important; border:1px solid #DCE1E7!important; border-radius:8px!important; }
+      [data-baseweb="select"] input,[data-baseweb="select"] span,[data-baseweb="select"] div { color:#202936!important; }
+      [data-baseweb="select"] svg { fill:#697586!important; }
+      .stTextInput input { background:#FFFFFF!important; color:#202936!important; }
+      [data-testid="stAlert"] { background:#F7F8FA!important; border:1px solid #E5E8ED!important; color:#344054!important; }
+      [data-testid="stAlert"] p,[data-testid="stAlert"] div { color:#344054!important; }
+      .audit-setup { background:transparent!important; border:0!important; box-shadow:none!important; padding:0!important; margin:0 0 18px!important; }
+      .audit-setup .stButton>button { min-height:46px!important; }
 </style>
     """,
     unsafe_allow_html=True,
@@ -678,7 +688,7 @@ def _view_command(summary: Dict[str, Any] | None) -> None:
     )
 
     st.markdown('<div class="section-intro"><div><h3>Start an audit</h3><p>Choose a social profile to scan for unanswered buying questions.</p></div></div>', unsafe_allow_html=True)
-    st.markdown('<div class="frame-box audit-setup">', unsafe_allow_html=True)
+    st.markdown('<div class="audit-setup">', unsafe_allow_html=True)
     c1, c2, c3 = st.columns([1, 1.7, 1])
     with c1:
         st.session_state["cfg_platform"] = st.selectbox("Platform", ["Instagram", "TikTok"], index=0 if st.session_state["cfg_platform"] == "Instagram" else 1, key="cmd_plat")
