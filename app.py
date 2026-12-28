@@ -539,20 +539,47 @@ EDITORIAL_PLOTLY = dict(
 
 
 def _chart_funnel(summary: Dict[str, Any]) -> go.Figure:
+    """Readable horizontal audit-stage chart; avoids the narrow, distorted funnel."""
     mid = max(0, int(round((summary["est_missed_sales_low"] + summary["est_missed_sales_high"]) / 2)))
+    labels = ["Audited comments", "Unanswered comments", "Buying-intent leads", "Estimated orders"]
+    values = [
+        int(summary["total_comments_scanned"]),
+        int(summary["unanswered_total_comments"]),
+        int(summary["unanswered_buying_intent_count"]),
+        mid,
+    ]
+    colors = ["#A7B0BC", "#7B8794", "#E85D32", "#26966F"]
     fig = go.Figure(
-        go.Funnel(
-            y=["AUDITED", "UNANSWERED", "BUYING LEADS", "EST. ORDERS"],
-            x=[summary["total_comments_scanned"], summary["unanswered_total_comments"], summary["unanswered_buying_intent_count"], mid],
-            textposition="inside",
-            textinfo="value+percent initial",
-            textfont=dict(family="IBM Plex Mono, monospace", size=11, color="#F4F3EF"),
-            marker=dict(color=["#111110", "#4A4842", "#D9381E", "#0D7A5F"], line=dict(width=1, color="#F4F3EF")),
-            connector=dict(line=dict(color="#111110", width=1, dash="dot")),
-            hovertemplate="<b>%{y}</b><br>COUNT: %{x:,}<br>RATIO: %{percentInitial:.1%}<extra></extra>",
+        go.Bar(
+            x=values,
+            y=labels,
+            orientation="h",
+            marker=dict(color=colors, line=dict(width=0), cornerradius=6),
+            text=[f"{v:,}" for v in values],
+            textposition="outside",
+            textfont=dict(family="DM Sans, sans-serif", size=12, color="#344054"),
+            cliponaxis=False,
+            hovertemplate="<b>%{y}</b><br>%{x:,} comments/orders<extra></extra>",
         )
     )
-    fig.update_layout(**EDITORIAL_PLOTLY, height=280)
+    fig.update_layout(
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        font=dict(family="DM Sans, sans-serif", color="#344054", size=12),
+        height=300,
+        margin=dict(l=8, r=38, t=8, b=8),
+        showlegend=False,
+        bargap=0.48,
+        xaxis=dict(visible=False, showgrid=False, zeroline=False, rangemode="tozero"),
+        yaxis=dict(
+            showgrid=False,
+            zeroline=False,
+            ticks="",
+            autorange="reversed",
+            tickfont=dict(family="DM Sans, sans-serif", size=12, color="#596579"),
+        ),
+        hoverlabel=dict(bgcolor="#202936", bordercolor="#202936", font=dict(family="DM Sans, sans-serif", size=11, color="#FFFFFF")),
+    )
     return fig
 
 
