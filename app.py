@@ -86,6 +86,8 @@ def _now_utc() -> str:
 
 
 def _log_event(level: str, actor: str, message: str, detail: str = "") -> None:
+    st.session_state["cfg_mock_mode"] = False  # Live audits only; sample mode is disabled.
+
     if "activity_log" not in st.session_state:
         st.session_state["activity_log"] = []
     st.session_state["activity_log"].insert(
@@ -105,7 +107,7 @@ def _init_state() -> None:
     defaults: Dict[str, Any] = {
         "active_view": "COMMAND",
         "theme_dark": False,
-        "cfg_mock_mode": True,
+        "cfg_mock_mode": False,
         "cfg_platform": "Instagram",
         "cfg_handle": "@claire.living",
         "cfg_lookback": 180,
@@ -322,6 +324,8 @@ st.markdown(
       [data-testid="stSidebar"] .stTextInput input{font-size:.82rem!important}
       .workspace-heading{margin-bottom:8px}
       @media(max-width:700px){.tool-card{min-height:130px;padding:16px}}
+      .workspace-heading .workspace-profile{display:none!important}
+      .sidebar-brand-name{font-size:1.02rem!important;font-weight:800!important}
 </style>
     """,
     unsafe_allow_html=True,
@@ -371,7 +375,7 @@ else:
 
 
 def _run_pipeline() -> None:
-    mock_mode = bool(st.session_state["cfg_mock_mode"])
+    mock_mode = False
     platform = str(st.session_state["cfg_platform"])
     handle = str(st.session_state["cfg_handle"])
     lookback_days = int(st.session_state["cfg_lookback"])
@@ -385,16 +389,16 @@ def _run_pipeline() -> None:
 
     brightdata_api_key = _get_secret("BRIGHTDATA_API_KEY")
     ai_key = _get_secret("GEMINI_API_KEY" if provider == "gemini" else "OPENAI_API_KEY")
-    if not mock_mode and not brightdata_api_key:
-        st.error("Live mode requires BRIGHTDATA_API_KEY in Streamlit Secrets or the server environment.")
+    if not brightdata_api_key:
+        st.error("Add BRIGHTDATA_API_KEY to Streamlit Secrets to run a live audit.")
         return
-    if not mock_mode and not ai_key:
-        st.error(f"Live mode requires {'GEMINI_API_KEY' if provider == 'gemini' else 'OPENAI_API_KEY'} in Streamlit Secrets or the server environment.")
+    if not ai_key:
+        st.error(f"Add {'GEMINI_API_KEY' if provider == 'gemini' else 'OPENAI_API_KEY'} to Streamlit Secrets to run a live audit.")
         return
 
     # Keep the workspace visible while the audit runs; no blocking splash screen.
     st.session_state["agent_states"] = {"EXTRACTION": "RUNNING", "CLASSIFIER": "QUEUED", "COMPILER": "QUEUED"}
-    mode_tag = "SAMPLE" if mock_mode else "LIVE"
+    mode_tag = "LIVE"
     _log_event(
         "PIPELINE",
         "ORCHESTRATOR",
@@ -418,7 +422,7 @@ def _run_pipeline() -> None:
             max_posts=max_posts,
             max_comments_per_post=max_comments,
             brightdata_api_key=brightdata_api_key,
-            mock_mode=mock_mode,
+            mock_mode=False,
             progress_cb=on_scrape,
         )
         scrape_s = round(time.perf_counter() - t0, 2)
@@ -449,7 +453,7 @@ def _run_pipeline() -> None:
             provider=provider,
             api_key=ai_key,
             model_name=model_name,
-            mock_fallback=mock_mode,
+            mock_fallback=False,
             progress_cb=on_classify,
         )
         classify_s = round(time.perf_counter() - t1, 2)
@@ -493,7 +497,6 @@ def _run_pipeline() -> None:
 
     except (ScraperError, ClassifierError) as exc:
         progress_bar.empty()
-        boot_slot.empty()
         for k, v in st.session_state["agent_states"].items():
             if v == "RUNNING":
                 st.session_state["agent_states"][k] = "ERROR"
@@ -656,29 +659,18 @@ def _chart_scatter(df: pd.DataFrame) -> go.Figure:
 
 
 def _render_chrome(summary: Dict[str, Any] | None) -> None:
-    st.markdown(
-        '<div class="ambient-pixels top-right" aria-hidden="true">' + '<span></span>' * 8 + '</div>'
-        '<div class="ambient-pixels bottom-left" aria-hidden="true">' + '<span></span>' * 8 + '</div>',
-        unsafe_allow_html=True,
-    )
     rm = st.session_state.get("run_metrics")
-    completed = sum(1 for value in st.session_state["agent_states"].values() if value == "COMPLETED")
-    mode_str = "Sample data" if st.session_state["cfg_mock_mode"] else "Live connections"
-    led_cls = "led-ok" if summary else "led-idle"
-    last_str = f"Last run {rm['completed_at']} · {rm['total_s']}s" if rm else "No audit run yet"
+    last_str = f"Last audit {rm['completed_at']} · {rm['total_s']}s" if rm else "Ready for a live audit"
     st.markdown(
         f"""
         <div class="os-topbar">
-          <div class="os-left">
-            <span class="os-brand">Creator.OPS</span>
-            <span><span class="led {led_cls}"></span>{mode_str}</span>
-            <span>{completed}/3 agents completed</span>
-          </div>
-          <div class="os-right"><span>{last_str}</span><span>{_now_utc()}</span></div>
+          <div class="os-left"><span class="os-brand">Creator.OPS</span></div>
+          <div class="os-right"><span>{last_str}</span></div>
         </div>
         """,
         unsafe_allow_html=True,
     )
+
 
 
 def _render_sidebar_navigation() -> None:
@@ -691,7 +683,7 @@ def _render_sidebar_navigation() -> None:
     ]
     with st.sidebar:
         st.markdown(
-            '<div class="sidebar-brand"><div class="sidebar-brand-mark">C</div><div><div class="sidebar-brand-name">Jellykit-style workspace</div><div class="sidebar-brand-caption">CREATOR.OPS</div></div></div>',
+            '<div class="sidebar-brand"><div class="sidebar-brand-mark">C</div><div><div class="sidebar-brand-name">Creator.OPS</div><div class="sidebar-brand-caption">CREATOR.OPS</div></div></div>',
             unsafe_allow_html=True,
         )
         st.text_input("Search everything", placeholder="Search tools and reports…", key="workspace_search")
@@ -769,19 +761,13 @@ def _view_command(summary: Dict[str, Any] | None) -> None:
         st.session_state["cfg_handle"] = st.text_input("Profile username", value=st.session_state["cfg_handle"], placeholder="@username", key="cmd_handle")
     with c3:
         st.session_state["cfg_lookback"] = st.selectbox("Date range", [30, 60, 90, 180, 365], index=[30, 60, 90, 180, 365].index(min([30, 60, 90, 180, 365], key=lambda x: abs(x-int(st.session_state["cfg_lookback"])) )) , format_func=lambda x: f"Last {x} days", key="cmd_lookback_select")
-    a1, a2, a3 = st.columns([1.1, 1.1, 1.4])
-    with a1:
-        st.session_state["cfg_mock_mode"] = st.toggle("Use sample data", value=bool(st.session_state["cfg_mock_mode"]), key="cmd_mock", help="Use the built-in sample dataset instead of live platform data.")
-    with a2:
-        st.caption("Sample mode is for testing. Turn it off for a live audit.")
-    with a3:
-        if st.button("Run audit", type="primary", use_container_width=True, key="cmd_run"):
-            _run_pipeline()
-            st.rerun()
+    if st.button("Run live audit", type="primary", use_container_width=True, key="cmd_run"):
+        _run_pipeline()
+        st.rerun()
     st.markdown("</div>", unsafe_allow_html=True)
 
     selected_ai_secret = "GEMINI_API_KEY" if st.session_state["cfg_provider"] == "gemini" else "OPENAI_API_KEY"
-    missing_keys = (not st.session_state["cfg_mock_mode"]) and (
+    missing_keys = (
         not _get_secret("BRIGHTDATA_API_KEY") or not _get_secret(selected_ai_secret)
     )
     if missing_keys:
