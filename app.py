@@ -341,85 +341,6 @@ else:
 
 
 
-def _render_binary_boot_sequence():
-    """Keep a cinematic execution layer visible while the audit agents work."""
-    streams = [
-        "01001010 10110100 00101101 11001010 01010110 10100101",
-        "10100101 01011010 11010010 00101101 10101001 01010110",
-        "00110101 11001010 01010101 10100110 01101001 10010110",
-        "11010100 00101101 10101010 01010101 11001010 00110101",
-        "01011010 10100101 00110110 11001001 01010110 10101001",
-        "10101001 01100101 11010010 00101101 10100101 01011010",
-    ]
-    columns = "".join(
-        f'<div class="binary-column" style="--x:{x}%;--delay:{(i * -0.73):.2f}s">{html.escape(streams[i % len(streams)])}</div>'
-        for i, x in enumerate([3, 12, 22, 32, 43, 54, 65, 76, 87, 96])
-    )
-    overlay_html = f"""
-    <style>
-      .ops-boot {{ position:fixed; inset:0; z-index:999999; background:rgba(7,10,14,.965);
-        color:#E8EDF2; display:grid; place-items:center; overflow:hidden; font-family:ui-monospace,SFMono-Regular,Consolas,monospace; }}
-      .ops-boot:before {{ content:""; position:absolute; inset:0; pointer-events:none;
-        background:repeating-linear-gradient(0deg,transparent 0 3px,rgba(255,255,255,.035) 4px); }}
-      .ops-boot-grid {{ position:absolute; inset:-30%; opacity:.32; background-image:
-        linear-gradient(rgba(232,93,50,.12) 1px,transparent 1px),linear-gradient(90deg,rgba(232,93,50,.12) 1px,transparent 1px);
-        background-size:44px 44px; transform:perspective(500px) rotateX(58deg) scale(1.5); }}
-      .binary-column {{ position:absolute; left:var(--x); top:-65%; width:8%; color:#E85D32;
-        font-size:clamp(10px,1.1vw,15px); line-height:2.1; letter-spacing:.12em; opacity:.42;
-        overflow-wrap:anywhere; white-space:normal; animation:binary-fall 5.8s linear infinite; animation-delay:var(--delay); }}
-      .ops-boot-panel {{ position:relative; z-index:2; width:min(760px,90vw); padding:28px 32px;
-        border:1px solid rgba(232,93,50,.55); background:rgba(8,12,17,.92);
-        box-shadow:0 0 70px rgba(232,93,50,.14),inset 0 0 35px rgba(232,93,50,.04); }}
-      .ops-boot-kicker {{ color:#E85D32; font-size:11px; letter-spacing:.22em; }}
-      .ops-boot-title {{ margin:14px 0 7px; font-size:clamp(22px,3.4vw,32px); font-weight:700; letter-spacing:.04em; }}
-      .ops-boot-copy {{ color:#9AA6B2; font-size:12px; letter-spacing:.08em; }}
-      .ops-boot-track {{ height:3px; margin-top:22px; background:#26303A; overflow:hidden; }}
-      .ops-boot-track:after {{ content:""; display:block; height:100%; width:34%; background:#E85D32;
-        box-shadow:0 0 14px #E85D32; animation:boot-progress 3.4s ease-in-out infinite; }}
-      .ops-boot-status {{ display:flex; justify-content:space-between; margin-top:10px; color:#788692; font-size:10px; letter-spacing:.12em; }}
-      .ops-boot-dot {{ display:inline-block; width:6px; height:6px; margin-right:8px; background:#E85D32; border-radius:50%; animation:boot-pulse .8s infinite alternate; }}
-      .ops-agent-grid {{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin-top:24px; }}
-      .ops-agent {{ min-height:138px; padding:13px 12px 11px; border:1px solid #303A44; background:rgba(255,255,255,.025); position:relative; overflow:hidden; }}
-      .ops-agent:after {{ content:""; position:absolute; inset:0 auto 0 -100%; width:65%; background:linear-gradient(90deg,transparent,rgba(232,93,50,.09),transparent); animation:agent-scan 2.8s linear infinite; }}
-      .ops-agent:nth-child(2):after {{ animation-delay:.65s; }}
-      .ops-agent:nth-child(3):after {{ animation-delay:1.3s; }}
-      .ops-agent-head {{ width:42px; height:34px; margin:1px auto 10px; border:1px solid #E85D32; border-radius:9px 9px 7px 7px; position:relative; background:#141C24; box-shadow:0 0 17px rgba(232,93,50,.14); animation:bot-bob 1.8s ease-in-out infinite; }}
-      .ops-agent-head:before {{ content:""; position:absolute; width:4px; height:7px; border-radius:3px; background:#E85D32; top:-9px; left:18px; box-shadow:0 -4px 0 -1px #E85D32; }}
-      .ops-agent-head:after {{ content:""; position:absolute; width:5px; height:5px; border-radius:50%; background:#F6A17F; top:13px; left:9px; box-shadow:17px 0 0 #F6A17F,0 0 8px #E85D32,17px 0 8px #E85D32; animation:bot-blink 3.2s infinite; }}
-      .ops-agent-arms {{ position:absolute; width:62px; height:12px; left:50%; top:17px; transform:translateX(-50%); border-left:2px solid #8794A0; border-right:2px solid #8794A0; animation:bot-work .55s ease-in-out infinite alternate; }}
-      .ops-agent-name {{ color:#E85D32; text-align:center; font-size:10px; letter-spacing:.12em; position:relative; z-index:1; }}
-      .ops-agent-task {{ color:#9AA6B2; text-align:center; font-size:10px; margin-top:5px; position:relative; z-index:1; }}
-      .ops-agent-led {{ width:5px; height:5px; display:inline-block; border-radius:50%; background:#E85D32; margin-right:5px; animation:boot-pulse .7s infinite alternate; }}
-      @keyframes binary-fall {{ from {{ transform:translateY(0); }} to {{ transform:translateY(230vh); }} }}
-      @keyframes boot-progress {{ 0% {{ transform:translateX(-100%); }} 100% {{ transform:translateX(300%); }} }}
-      @keyframes boot-pulse {{ to {{ opacity:.2; box-shadow:0 0 0 transparent; }} }}
-      @keyframes bot-bob {{ 0%,100% {{ transform:translateY(0); }} 50% {{ transform:translateY(-5px); }} }}
-      @keyframes bot-work {{ from {{ transform:translateX(-50%) rotate(-8deg); }} to {{ transform:translateX(-50%) rotate(8deg); }} }}
-      @keyframes bot-blink {{ 0%,46%,50%,100% {{ opacity:1; }} 48% {{ opacity:.12; }} }}
-      @keyframes agent-scan {{ to {{ left:140%; }} }}
-      @media(max-width:560px) {{ .ops-agent-grid {{ gap:6px; }} .ops-agent {{ padding:10px 4px; }} .ops-agent-task {{ font-size:9px; }} }}
-      @media(prefers-reduced-motion:reduce) {{ .binary-column,.ops-boot-track:after,.ops-boot-dot,.ops-agent:after,.ops-agent-head,.ops-agent-arms {{ animation:none!important; }} }}
-    </style>
-    <div class="ops-boot" role="status" aria-live="polite">
-      <div class="ops-boot-grid"></div>{columns}
-      <div class="ops-boot-panel">
-        <div class="ops-boot-kicker">CREATOR.OPS // SECURE EXECUTION</div>
-        <div class="ops-boot-title">AUDIT SYSTEMS ONLINE</div>
-        <div class="ops-boot-copy">Live data extraction · Intent analysis · Revenue intelligence</div>
-        <div class="ops-agent-grid">
-          <div class="ops-agent"><div class="ops-agent-head"><div class="ops-agent-arms"></div></div><div class="ops-agent-name"><i class="ops-agent-led"></i>AGENT 01</div><div class="ops-agent-task">EXTRACTION / SCANNING</div></div>
-          <div class="ops-agent"><div class="ops-agent-head"><div class="ops-agent-arms"></div></div><div class="ops-agent-name"><i class="ops-agent-led"></i>AGENT 02</div><div class="ops-agent-task">CLASSIFICATION / AI</div></div>
-          <div class="ops-agent"><div class="ops-agent-head"><div class="ops-agent-arms"></div></div><div class="ops-agent-name"><i class="ops-agent-led"></i>AGENT 03</div><div class="ops-agent-task">DOSSIER / REPORTING</div></div>
-        </div>
-        <div class="ops-boot-track"></div>
-        <div class="ops-boot-status"><span><i class="ops-boot-dot"></i> AGENTS PROCESSING</span><span>DO NOT CLOSE SESSION</span></div>
-      </div>
-    </div>
-    """
-    boot_slot = st.empty()
-    boot_slot.markdown(overlay_html, unsafe_allow_html=True)
-    return boot_slot
-
 
 def _run_pipeline() -> None:
     mock_mode = bool(st.session_state["cfg_mock_mode"])
@@ -443,7 +364,8 @@ def _run_pipeline() -> None:
         st.error(f"Live mode requires {'GEMINI_API_KEY' if provider == 'gemini' else 'OPENAI_API_KEY'} in Streamlit Secrets or the server environment.")
         return
 
-    boot_slot = _render_binary_boot_sequence()
+    # Keep the dashboard visible; use the compact native progress/status UI below.
+    boot_slot = st.empty()
     st.session_state["agent_states"] = {"EXTRACTION": "RUNNING", "CLASSIFIER": "QUEUED", "COMPILER": "QUEUED"}
     mode_tag = "SAMPLE" if mock_mode else "LIVE"
     _log_event(
@@ -453,14 +375,14 @@ def _run_pipeline() -> None:
         f"Mode={mode_tag} | Lookback={lookback_days}d | MaxPosts={max_posts} | Engine={model_name}",
     )
 
-    progress_bar = st.progress(0.0, text="STAGE 01 // Initializing extraction agent...")
-    status_box = st.status("Executing operational audit pipeline...", expanded=True)
+    progress_bar = st.progress(0.0, text="01 / Data extraction · Starting…")
+    status_box = st.status("Audit in progress · extraction, AI analysis and reporting", expanded=False)
 
     try:
         t0 = time.perf_counter()
 
         def on_scrape(pct: float, msg: str) -> None:
-            progress_bar.progress(0.05 + pct * 0.40, text=f"STAGE 01 // {msg}")
+            progress_bar.progress(0.05 + pct * 0.40, text=f"01 / Data extraction · {msg}")
             status_box.write(f"[AGENT-01 EXTRACTION] {msg}")
 
         scrape_result = scrape_creator_comments(
@@ -495,7 +417,7 @@ def _run_pipeline() -> None:
         t1 = time.perf_counter()
 
         def on_classify(pct: float, msg: str) -> None:
-            progress_bar.progress(0.45 + pct * 0.45, text=f"STAGE 02 // {msg}")
+            progress_bar.progress(0.45 + pct * 0.45, text=f"02 / AI analysis · {msg}")
             status_box.write(f"[AGENT-02 CLASSIFIER] {msg}")
 
         flagged = classify_comments(
@@ -517,7 +439,7 @@ def _run_pipeline() -> None:
 
         st.session_state["agent_states"]["COMPILER"] = "RUNNING"
         t2 = time.perf_counter()
-        progress_bar.progress(0.95, text="STAGE 03 // Compiling revenue dossier...")
+        progress_bar.progress(0.95, text="03 / Report generation · Compiling…")
         _ = build_audit_summary(
             scrape_result=scrape_result,
             flagged_comments=flagged,
