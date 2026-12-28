@@ -50,7 +50,7 @@ class BatchIntentResponse(BaseModel):
 
 SYSTEM_PROMPT = """You are a conservative social-commerce lead qualification analyst. Your job is to identify people who are plausibly trying to purchase a product, not general fans, people discussing launches, or people expressing product preferences.
 
-Classify EACH comment independently. Do not assume that every positive, excited, or product-related comment is a buying lead.
+Classify EACH comment independently. Do not assume that every positive, excited, or product-related comment is a buying lead. A post caption may be provided as context: use it only to resolve what a phrase such as 'these shoes' refers to. Never treat the caption itself as evidence that the commenter wants to buy.
 
 1. is_buying_intent (boolean):
    TRUE only when the comment contains a clear purchase-oriented signal:
@@ -165,7 +165,7 @@ def classify_comments(
 
 def _build_user_payload(batch: List[Dict[str, Any]]) -> str:
     compact = [
-        {"comment_id": str(c["comment_id"]), "comment_text": c["comment_text"]}
+        {"comment_id": str(c["comment_id"]), "comment_text": c["comment_text"], "post_caption": str(c.get("post_caption") or "")[:1200]}
         for c in batch
     ]
     return (
