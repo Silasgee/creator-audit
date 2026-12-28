@@ -293,7 +293,11 @@ st.markdown(
       }
       @media (prefers-reduced-motion: reduce) { .ambient-pixels span { animation:none!important; opacity:.22; } }
       pre { background:#F7F8FA!important; color:var(--ink)!important; border:1px solid var(--line)!important; border-radius:8px!important; }
-    </style>
+    
+      .sidebar-brand{padding:8px 10px 28px}.sidebar-brand-name{font-size:1.2rem;font-weight:800;letter-spacing:-.055em;color:var(--ink)}.sidebar-brand-name span{color:var(--orange)}.sidebar-brand-caption{font-size:.61rem;letter-spacing:.09em;color:#8993A1;margin-top:5px}.sidebar-section-label{padding:0 10px 10px;font-size:.65rem;font-weight:700;color:#98A2B3;letter-spacing:.1em}.sidebar-bottom{height:1px;background:var(--line);margin:24px 4px 16px}.workspace-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:8px 0 24px}.workspace-subtitle,.section-intro p{color:var(--muted);font-size:.88rem;margin:7px 0 0}.workspace-profile{font-size:.76rem;color:var(--muted);background:#fff;border:1px solid var(--line);border-radius:20px;padding:8px 12px}.section-intro{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin:22px 0 12px}.section-intro h3{font-size:1.02rem;font-weight:700;letter-spacing:-.025em;margin:0;color:var(--ink)}.section-intro p{font-size:.78rem;margin-top:4px}.snapshot-date{font-size:.72rem;color:var(--muted)}.workspace-metrics{grid-template-columns:repeat(4,minmax(0,1fr));margin:12px 0 18px}.workspace-metrics .m-cell{padding:18px}.empty-state{padding:38px 18px;text-align:center;background:var(--surface-soft);border:1px dashed var(--line);border-radius:10px}.empty-state-title{font-weight:700;color:var(--ink);font-size:.95rem}.empty-state p{font-size:.8rem;color:var(--muted);margin:7px 0 0}.revenue-highlight{padding:12px 4px 20px}.revenue-number{font-size:2rem;font-weight:750;letter-spacing:-.05em;color:var(--orange);margin:10px 0}.audit-setup{margin-top:0}.audit-setup .stButton>button{min-height:44px!important}.os-topbar{display:none}.ambient-pixels{display:none}
+      @media(max-width:900px){.workspace-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.workspace-heading{display:block}.workspace-profile{display:inline-block;margin-top:12px}}
+      @media(max-width:560px){.workspace-metrics{grid-template-columns:1fr}}
+</style>
     """,
     unsafe_allow_html=True,
 )
@@ -628,18 +632,17 @@ def _render_chrome(summary: Dict[str, Any] | None) -> None:
 def _render_sidebar_navigation() -> None:
     modules = [
         ("COMMAND", "Overview"),
-        ("AGENTS", "AI agents"),
-        ("WORKFLOW", "Workflow"),
-        ("CAMPAIGNS", "Campaigns & reports"),
-        ("INTELLIGENCE", "Lead intelligence"),
-        ("LOG", "Activity log"),
+        ("INTELLIGENCE", "Buying leads"),
+        ("CAMPAIGNS", "Revenue & reports"),
+        ("AGENTS", "AI configuration"),
+        ("WORKFLOW", "Audit workflow"),
+        ("LOG", "Activity history"),
     ]
     with st.sidebar:
         st.markdown(
-            '<div style="padding:4px 8px 22px">'
-            '<div style="font-size:1.02rem;font-weight:800;letter-spacing:-.04em;color:#202936">Creator<span style="color:#E85D32">.</span>OPS</div>'
-            '<div style="font-size:.7rem;color:#8792A2;margin-top:4px">CREATOR REVENUE WORKSPACE</div>'
-            '</div><div style="padding:0 8px 9px;font-size:.66rem;font-weight:700;color:#98A2B3;letter-spacing:.08em">WORKSPACE</div>',
+            '<div class="sidebar-brand"><div class="sidebar-brand-name">Creator<span>.</span>OPS</div>'
+            '<div class="sidebar-brand-caption">SOCIAL COMMERCE INTELLIGENCE</div></div>'
+            '<div class="sidebar-section-label">WORKSPACE</div>',
             unsafe_allow_html=True,
         )
         for key, label in modules:
@@ -647,55 +650,48 @@ def _render_sidebar_navigation() -> None:
             if st.button(label, key=f"nav_{key}", type="primary" if selected else "secondary", use_container_width=True):
                 st.session_state["active_view"] = key
                 st.rerun()
-        st.markdown(
-            '<div style="height:1px;background:#E8EBEF;margin:22px 4px 14px"></div>'
-            '<div style="padding:0 8px 8px;font-size:.68rem;color:#98A2B3">PREFERENCES</div>',
-            unsafe_allow_html=True,
-        )
-        st.toggle("Dark mode", key="theme_dark", help="Switch Creator.OPS between light and dark workspaces.")
-        st.markdown(
-            '<div style="height:1px;background:#E8EBEF;margin:16px 4px 14px"></div>'
-            '<div style="padding:0 8px 8px;font-size:.68rem;color:#98A2B3">PRIVATE WORKSPACE</div>',
-            unsafe_allow_html=True,
-        )
+        st.markdown('<div class="sidebar-bottom"><div class="sidebar-section-label">PREFERENCES</div></div>', unsafe_allow_html=True)
+        st.toggle("Dark mode", key="theme_dark", help="Switch between light and dark workspaces.")
         if st.button("Sign out", key="creator_ops_logout", use_container_width=True):
             st.session_state["creator_ops_authenticated"] = False
             st.rerun()
 
 
+
 def _view_command(summary: Dict[str, Any] | None) -> None:
-    handle_disp = f"@{summary['creator_handle']}" if summary else (st.session_state["cfg_handle"] or "@UNASSIGNED")
-    plat_upper = html.escape(st.session_state["cfg_platform"].upper())
+    handle_disp = f"@{summary['creator_handle']}" if summary else (st.session_state["cfg_handle"] or "No profile selected")
+    plat_upper = html.escape(st.session_state["cfg_platform"])
+    rm = st.session_state.get("run_metrics") or {}
+
     st.markdown(
         f"""
-        <div class="masthead">
+        <div class="workspace-heading">
           <div>
-            <div class="eyebrow">01 // AI OPERATIONS COMMAND CENTER</div>
-            <h1 class="display-h1">Creator Revenue Operations</h1>
+            <div class="eyebrow">YOUR WORKSPACE</div>
+            <h1 class="display-h1">Overview</h1>
+            <p class="workspace-subtitle">Find unanswered customer questions and turn missed conversations into opportunities.</p>
           </div>
-          <div class="masthead-meta">
-            <div>TARGET: {html.escape(handle_disp.upper())} ({plat_upper})</div>
-            <div>LOOKBACK: {st.session_state['cfg_lookback']} DAYS / CAP: {st.session_state['cfg_max_posts']} POSTS</div>
-          </div>
+          <div class="workspace-profile"><span class="led led-ok"></span> Workspace active</div>
         </div>
         """,
         unsafe_allow_html=True,
     )
 
-    st.markdown('<div class="frame-box audit-setup"><div class="frame-head"><span class="frame-title">Set up your audit</span><span class="frame-tag">Choose a profile and run the analysis</span></div>', unsafe_allow_html=True)
-    c1, c2 = st.columns([1, 2])
+    st.markdown('<div class="section-intro"><div><h3>Start an audit</h3><p>Choose a social profile to scan for unanswered buying questions.</p></div></div>', unsafe_allow_html=True)
+    st.markdown('<div class="frame-box audit-setup">', unsafe_allow_html=True)
+    c1, c2, c3 = st.columns([1, 1.7, 1])
     with c1:
         st.session_state["cfg_platform"] = st.selectbox("Platform", ["Instagram", "TikTok"], index=0 if st.session_state["cfg_platform"] == "Instagram" else 1, key="cmd_plat")
     with c2:
-        st.session_state["cfg_handle"] = st.text_input("Creator username", value=st.session_state["cfg_handle"], placeholder="@username", key="cmd_handle")
-    c3, c4, c5 = st.columns([1, 1.2, 1.4])
+        st.session_state["cfg_handle"] = st.text_input("Profile username", value=st.session_state["cfg_handle"], placeholder="@username", key="cmd_handle")
     with c3:
-        st.session_state["cfg_lookback"] = st.number_input("Lookback period (days)", min_value=7, max_value=365, value=int(st.session_state["cfg_lookback"]), step=15, key="cmd_lookback")
-    with c4:
-        st.markdown("<div style='height: 22px;'></div>", unsafe_allow_html=True)
-        st.session_state["cfg_mock_mode"] = st.toggle("Use sample data", value=bool(st.session_state["cfg_mock_mode"]), key="cmd_mock", help="Run with the built-in sample dataset instead of live platform data.")
-    with c5:
-        st.markdown("<div style='height: 22px;'></div>", unsafe_allow_html=True)
+        st.session_state["cfg_lookback"] = st.selectbox("Date range", [30, 60, 90, 180, 365], index=[30, 60, 90, 180, 365].index(min([30, 60, 90, 180, 365], key=lambda x: abs(x-int(st.session_state["cfg_lookback"])) )) , format_func=lambda x: f"Last {x} days", key="cmd_lookback_select")
+    a1, a2, a3 = st.columns([1.1, 1.1, 1.4])
+    with a1:
+        st.session_state["cfg_mock_mode"] = st.toggle("Use sample data", value=bool(st.session_state["cfg_mock_mode"]), key="cmd_mock", help="Use the built-in sample dataset instead of live platform data.")
+    with a2:
+        st.caption("Sample mode is for testing. Turn it off for a live audit.")
+    with a3:
         if st.button("Run audit", type="primary", use_container_width=True, key="cmd_run"):
             _run_pipeline()
             st.rerun()
@@ -706,32 +702,28 @@ def _view_command(summary: Dict[str, Any] | None) -> None:
         not _get_secret("BRIGHTDATA_API_KEY") or not _get_secret(selected_ai_secret)
     )
     if missing_keys:
-        st.markdown('<div class="intervention-bar"><div class="int-title">HUMAN INTERVENTION REQUIRED // MISSING CREDENTIALS</div><div class="int-body">Add BRIGHTDATA_API_KEY and the selected AI provider key in Streamlit Secrets or server environment variables, or turn Sample Mode back ON.</div></div>', unsafe_allow_html=True)
+        st.warning("Live mode needs Bright Data and your selected AI provider credentials in Streamlit Secrets.")
     elif summary and summary["unanswered_buying_intent_count"] > 0:
-        h_esc = html.escape(summary["creator_handle"])
-        st.markdown(f'<div class="intervention-bar"><div class="int-title">ACTION REQUIRED // {summary["unanswered_buying_intent_count"]} UNANSWERED BUYER LEADS</div><div class="int-body">@{h_esc} has an estimated <b>{summary["currency_symbol"]}{summary["est_gmv_opportunity"]:,}</b> in revenue opportunity across unanswered buyer leads. Modeled recoverable GMV: {summary["currency_symbol"]}{summary["est_gmv_low"]:,}-{summary["currency_symbol"]}{summary["est_gmv_high"]:,}. Open <b>04 / CAMPAIGNS</b> for the dossier.</div></div>', unsafe_allow_html=True)
+        st.success(f"{summary['unanswered_buying_intent_count']:,} unanswered buying-intent comments found for {handle_disp}. Review the lead list to follow up.")
     elif summary:
-        st.markdown('<div class="intervention-bar ok"><div class="int-title">STATUS NOMINAL // ZERO UNANSWERED BUYING LEADS</div><div class="int-body">All scanned product questions were already answered by the creator.</div></div>', unsafe_allow_html=True)
+        st.info("Audit complete. No unanswered buying-intent comments were found in this scan.")
     else:
-        st.markdown('<div class="intervention-bar ok"><div class="int-title">SYSTEM READY // AWAITING EXECUTION COMMAND</div><div class="int-body">Click <b>EXECUTE AUDIT</b> above to launch the 3-agent extraction, AI classification, and revenue modeling pipeline.</div></div>', unsafe_allow_html=True)
+        st.info("Your workspace is ready. Run an audit to see buying leads, comment activity and revenue opportunities.")
 
-    posts_v = f"{summary['posts_scanned']:,}" if summary else "--"
-    comm_v = f"{summary['total_comments_scanned']:,}" if summary else "--"
-    lead_v = f"{summary['unanswered_buying_intent_count']:,}" if summary else "--"
-    ord_v = f"{summary['est_missed_sales_low']}-{summary['est_missed_sales_high']}" if summary else "--"
-    rev_v = f"{summary['currency_symbol']}{summary['est_commission_low']:,}-{summary['currency_symbol']}{summary['est_commission_high']:,}" if summary else "--"
-    gmv_sub = f"{summary['currency_symbol']}{summary['est_gmv_opportunity']:,} lead opportunity" if summary else "Unanswered leads × AOV"
-    filt_sub = f"{summary['answered_comments_filtered']} answered stripped" if summary else "Pre-LLM filter"
-    opportunity_v = gmv_sub.removesuffix(" lead opportunity") if summary else "--"
+    posts_v = f"{summary['posts_scanned']:,}" if summary else "—"
+    comm_v = f"{summary['total_comments_scanned']:,}" if summary else "—"
+    lead_v = f"{summary['unanswered_buying_intent_count']:,}" if summary else "—"
+    opp_v = f"{summary['currency_symbol']}{summary['est_gmv_opportunity']:,}" if summary else "—"
+    rev_v = f"{summary['currency_symbol']}{summary['est_commission_low']:,}–{summary['currency_symbol']}{summary['est_commission_high']:,}" if summary else "—"
 
     st.markdown(
         f"""
-        <div class="metric-strip">
-          <div class="m-cell"><div class="m-kicker">01 / Posts Audited</div><div class="m-val">{posts_v}</div><div class="m-sub">{plat_upper} window</div></div>
-          <div class="m-cell"><div class="m-kicker">02 / Comments Scanned</div><div class="m-val">{comm_v}</div><div class="m-sub">{filt_sub}</div></div>
-          <div class="m-cell"><div class="m-kicker">03 / Buying Leads</div><div class="m-val signal">{lead_v}</div><div class="m-sub">Unanswered High + Med</div></div>
-          <div class="m-cell"><div class="m-kicker">04 / Revenue Opportunity</div><div class="m-val">{opportunity_v}</div><div class="m-sub">{lead_v} unanswered buying leads × average order value</div></div>
-          <div class="m-cell dark"><div class="m-kicker">05 / Expected Commission</div><div class="m-val">{rev_v}</div><div class="m-sub">{summary["currency_symbol"] if summary else "$"}{st.session_state['cfg_aov']} AOV / {st.session_state['cfg_comm_pct']}% rate</div></div>
+        <div class="section-intro"><div><h3>Audit snapshot</h3><p>{'Latest scan for ' + html.escape(handle_disp) + ' · ' + plat_upper if summary else 'Your latest results will appear here after the first audit.'}</p></div><span class="snapshot-date">{'Completed ' + html.escape(str(rm.get('completed_at', '')) ) if rm else 'No audits yet'}</span></div>
+        <div class="metric-strip workspace-metrics">
+          <div class="m-cell"><div class="m-kicker">Posts audited</div><div class="m-val">{posts_v}</div><div class="m-sub">Public posts scanned</div></div>
+          <div class="m-cell"><div class="m-kicker">Comments scanned</div><div class="m-val">{comm_v}</div><div class="m-sub">Conversation volume</div></div>
+          <div class="m-cell"><div class="m-kicker">Buying leads</div><div class="m-val signal">{lead_v}</div><div class="m-sub">Unanswered high and medium intent</div></div>
+          <div class="m-cell"><div class="m-kicker">Revenue opportunity</div><div class="m-val">{opp_v}</div><div class="m-sub">Lead value estimate · based on AOV</div></div>
         </div>
         """,
         unsafe_allow_html=True,
@@ -739,60 +731,34 @@ def _view_command(summary: Dict[str, Any] | None) -> None:
 
     left, right = st.columns([1.35, 1])
     with left:
-        st.markdown('<div class="frame-box"><div class="frame-head"><span class="frame-title">Revenue Leakage Funnel</span><span class="frame-tag">Real Pipeline Telemetry</span></div>', unsafe_allow_html=True)
+        st.markdown('<div class="frame-box"><div class="frame-head"><span class="frame-title">Conversation overview</span><span class="frame-tag">Latest audit</span></div>', unsafe_allow_html=True)
         if summary:
             st.plotly_chart(_chart_funnel(summary), use_container_width=True, config={"displayModeBar": False})
         else:
-            st.caption("Execute an audit above to render live comment-to-order leakage.")
+            st.markdown('<div class="empty-state"><div class="empty-state-title">Your insights will appear here</div><p>Run your first audit to see how comments move from conversations to buying leads.</p></div>', unsafe_allow_html=True)
+        st.markdown("</div>", unsafe_allow_html=True)
+    with right:
+        st.markdown('<div class="frame-box"><div class="frame-head"><span class="frame-title">Revenue estimate</span><span class="frame-tag">Current model</span></div>', unsafe_allow_html=True)
+        st.markdown(f'<div class="revenue-highlight"><div class="m-kicker">Estimated affiliate commission</div><div class="revenue-number">{rev_v}</div><div class="m-sub">Modeled from buying leads and your commission settings. Not confirmed sales.</div></div>', unsafe_allow_html=True)
+        if st.button("View revenue report", use_container_width=True, key="go_cmp"):
+            st.session_state["active_view"] = "CAMPAIGNS"
+            st.rerun()
         st.markdown("</div>", unsafe_allow_html=True)
 
-        q1, q2, q3 = st.columns(3)
-        with q1:
-            if st.button("LEAD LEDGER ->", key="go_int", use_container_width=True):
-                st.session_state["active_view"] = "INTELLIGENCE"
-                st.rerun()
-        with q2:
-            if st.button("OUTREACH DOSSIER ->", key="go_cmp", use_container_width=True):
-                st.session_state["active_view"] = "CAMPAIGNS"
-                st.rerun()
-        with q3:
-            if st.button("AGENT CONSOLE ->", key="go_agt", use_container_width=True):
-                st.session_state["active_view"] = "AGENTS"
-                st.rerun()
-
-    with right:
-        states = st.session_state["agent_states"]
-        rm = st.session_state.get("run_metrics") or {}
-        t_ext = f"({rm['scrape_s']}s)" if "scrape_s" in rm else ""
-        t_cls = f"({rm['classify_s']}s)" if "classify_s" in rm else ""
-        t_cmp = f"({rm['compile_s']}s)" if "compile_s" in rm else ""
-        st.markdown(
-            f"""
-            <div class="frame-box">
-              <div class="frame-head"><span class="frame-title">Operational Agents</span><span class="frame-tag">3 Active Units</span></div>
-              <div class="agent-kv" style="border-top:none; padding-top:0;">
-                <div><b>AGENT-01 // EXTRACTION</b> -> {states['EXTRACTION']} {t_ext}</div>
-                <div><b>AGENT-02 // CLASSIFIER</b> -> {states['CLASSIFIER']} {t_cls}</div>
-                <div><b>AGENT-03 // COMPILER</b> &nbsp;&nbsp;-> {states['COMPILER']} {t_cmp}</div>
-              </div>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-        rows = []
-        for e in st.session_state["activity_log"][:6]:
-            ts = html.escape(e["timestamp"][:8])
-            lvl = html.escape(e["level"])
-            act = html.escape(e["actor"])
-            msg = html.escape(e["message"])
-            rows.append(
-                f'<div class="term-row" style="grid-template-columns: 76px 94px 1fr;">'
-                f'<span class="term-ts">{ts}</span>'
-                f'<span class="term-lvl-{lvl}">{act}</span>'
-                f'<span class="term-msg">{msg}</span></div>'
-            )
-        rows_joined = "".join(rows)
-        st.markdown(f'<div class="frame-box dark"><div class="frame-head"><span class="frame-title">Recent System Activity</span><span class="frame-tag">Real Session Log</span></div>{rows_joined}</div>', unsafe_allow_html=True)
+    st.markdown('<div class="section-intro"><div><h3>Quick access</h3><p>Go straight to the work that needs your attention.</p></div></div>', unsafe_allow_html=True)
+    qa1, qa2, qa3 = st.columns(3)
+    with qa1:
+        if st.button("View buying leads", use_container_width=True, key="go_int"):
+            st.session_state["active_view"] = "INTELLIGENCE"
+            st.rerun()
+    with qa2:
+        if st.button("Reports & campaigns", use_container_width=True, key="go_campaigns"):
+            st.session_state["active_view"] = "CAMPAIGNS"
+            st.rerun()
+    with qa3:
+        if st.button("Audit activity", use_container_width=True, key="go_log"):
+            st.session_state["active_view"] = "LOG"
+            st.rerun()
 
 
 def _view_agents(summary: Dict[str, Any] | None) -> None:
