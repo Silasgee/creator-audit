@@ -307,6 +307,21 @@ st.markdown(
       [data-testid="stAlert"] p,[data-testid="stAlert"] div { color:#344054!important; }
       .audit-setup { background:transparent!important; border:0!important; box-shadow:none!important; padding:0!important; margin:0 0 18px!important; }
       .audit-setup .stButton>button { min-height:46px!important; }
+
+      /* Workspace shell: searchable navigation and tool-directory cards */
+      .os-topbar{display:flex!important;margin-bottom:22px!important;border-radius:10px!important;padding:10px 14px!important}
+      .sidebar-brand{display:flex;align-items:center;gap:10px;padding:8px 8px 22px}
+      .sidebar-brand-mark{width:34px;height:34px;border-radius:9px;background:#202936;color:#fff;display:flex;align-items:center;justify-content:center;font-size:1.1rem;font-weight:800}
+      .sidebar-brand-name{font-size:.94rem;font-weight:750;letter-spacing:-.035em;color:#202936}
+      .sidebar-brand-caption{font-size:.62rem;letter-spacing:.12em;color:#8A94A3;margin-top:3px}
+      .sidebar-tools-label{margin-top:20px}
+      .tool-card{background:#fff;border:1px solid #E5E8ED;border-radius:13px;padding:22px;min-height:150px;margin:0 0 10px;box-shadow:0 2px 8px rgba(16,24,40,.025)}
+      .tool-card-kicker{font-size:.63rem;font-weight:700;letter-spacing:.1em;color:#E85D32;margin-bottom:12px}
+      .tool-card-title{font-size:1.05rem;font-weight:750;color:#202936;letter-spacing:-.025em}
+      .tool-card-desc{font-size:.82rem;color:#697586;line-height:1.55;margin-top:8px}
+      [data-testid="stSidebar"] .stTextInput input{font-size:.82rem!important}
+      .workspace-heading{margin-bottom:8px}
+      @media(max-width:700px){.tool-card{min-height:130px;padding:16px}}
 </style>
     """,
     unsafe_allow_html=True,
@@ -641,30 +656,61 @@ def _render_chrome(summary: Dict[str, Any] | None) -> None:
 
 def _render_sidebar_navigation() -> None:
     modules = [
-        ("COMMAND", "Overview"),
+        ("COMMAND", "Home"),
+        ("TOOLS", "All tools"),
         ("INTELLIGENCE", "Buying leads"),
         ("CAMPAIGNS", "Revenue & reports"),
-        ("AGENTS", "AI configuration"),
-        ("WORKFLOW", "Audit workflow"),
-        ("LOG", "Activity history"),
+        ("LOG", "Recent activity"),
     ]
     with st.sidebar:
         st.markdown(
-            '<div class="sidebar-brand"><div class="sidebar-brand-name">Creator<span>.</span>OPS</div>'
-            '<div class="sidebar-brand-caption">SOCIAL COMMERCE INTELLIGENCE</div></div>'
-            '<div class="sidebar-section-label">WORKSPACE</div>',
+            '<div class="sidebar-brand"><div class="sidebar-brand-mark">C</div><div><div class="sidebar-brand-name">Jellykit-style workspace</div><div class="sidebar-brand-caption">CREATOR.OPS</div></div></div>',
             unsafe_allow_html=True,
         )
+        st.text_input("Search everything", placeholder="Search tools and reports…", key="workspace_search")
+        st.markdown('<div class="sidebar-section-label">WORKSPACE</div>', unsafe_allow_html=True)
         for key, label in modules:
             selected = st.session_state.get("active_view", "COMMAND") == key
             if st.button(label, key=f"nav_{key}", type="primary" if selected else "secondary", use_container_width=True):
                 st.session_state["active_view"] = key
                 st.rerun()
-        st.markdown('<div class="sidebar-bottom"><div class="sidebar-section-label">PREFERENCES</div></div>', unsafe_allow_html=True)
-        st.toggle("Dark mode", key="theme_dark", help="Switch between light and dark workspaces.")
+        st.markdown('<div class="sidebar-section-label sidebar-tools-label">TOOLS</div>', unsafe_allow_html=True)
+        for key, label in [("AGENTS", "AI configuration"), ("WORKFLOW", "Audit workflow")]:
+            selected = st.session_state.get("active_view", "COMMAND") == key
+            if st.button(label, key=f"nav_{key}", type="primary" if selected else "secondary", use_container_width=True):
+                st.session_state["active_view"] = key
+                st.rerun()
+        st.markdown('<div class="sidebar-bottom"></div>', unsafe_allow_html=True)
+        st.toggle("Dark mode", key="theme_dark", help="Switch workspace appearance.")
         if st.button("Sign out", key="creator_ops_logout", use_container_width=True):
             st.session_state["creator_ops_authenticated"] = False
             st.rerun()
+
+
+def _view_tools(summary: Dict[str, Any] | None) -> None:
+    st.markdown(
+        '<div class="workspace-heading"><div><div class="eyebrow">CREATOR.OPS WORKSPACE</div>'
+        '<h1 class="display-h1">All tools</h1><p class="workspace-subtitle">Everything you need to audit conversations and recover missed opportunities.</p></div>'
+        '<div class="workspace-profile"><span class="led led-ok"></span> Workspace active</div></div>',
+        unsafe_allow_html=True,
+    )
+    tools = [
+        ("INTELLIGENCE", "Buying leads", "Find unanswered comments from people showing purchase intent.", "View lead list"),
+        ("CAMPAIGNS", "Revenue & reports", "Estimate revenue opportunity and export client-ready reports.", "Open revenue tools"),
+        ("AGENTS", "AI configuration", "Manage the scraper, AI classifier and reporting engine.", "View configuration"),
+        ("WORKFLOW", "Audit workflow", "Understand each stage of the audit and run the pipeline.", "View workflow"),
+        ("LOG", "Recent activity", "Review audit runs, system events and processing history.", "Open activity"),
+    ]
+    cols = st.columns(2)
+    for idx, (key, title, desc, action) in enumerate(tools):
+        with cols[idx % 2]:
+            st.markdown(
+                f'<div class="tool-card"><div class="tool-card-kicker">CREATOR.OPS TOOL</div><div class="tool-card-title">{title}</div><div class="tool-card-desc">{desc}</div></div>',
+                unsafe_allow_html=True,
+            )
+            if st.button(action, key=f"tool_open_{key}", use_container_width=True):
+                st.session_state["active_view"] = key
+                st.rerun()
 
 
 
@@ -1104,6 +1150,8 @@ def main() -> None:
     v = st.session_state.get("active_view", "COMMAND")
     if v == "COMMAND":
         _view_command(summary)
+    elif v == "TOOLS":
+        _view_tools(summary)
     elif v == "AGENTS":
         _view_agents(summary)
     elif v == "WORKFLOW":
