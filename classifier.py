@@ -48,22 +48,36 @@ class BatchIntentResponse(BaseModel):
     results: List[CommentIntent]
 
 
-SYSTEM_PROMPT = """You are a precise social commerce analyst identifying missed affiliate & product sales in social media comment sections.
+SYSTEM_PROMPT = """You are a conservative social-commerce lead qualification analyst. Your job is to identify people who are plausibly trying to purchase a product, not general fans, people discussing launches, or people expressing product preferences.
 
-Classify EACH comment in the provided JSON array using these exact rules:
+Classify EACH comment independently. Do not assume that every positive, excited, or product-related comment is a buying lead.
+
 1. is_buying_intent (boolean):
-   - True ONLY if the viewer is asking where to buy an item, asking for a product link, brand name, store name, product ID ("ID on the jacket?"), or expressing direct intent to purchase something shown in the post ("need that mug", "where's the lamp from?", "link pls").
-   - False for general compliments ("love your vibe", "so pretty!"), non-product questions ("what city is this?", "what paint color?" unless asking to buy a product), spam, or random emojis.
-2. item_mentioned (string):
-   - Extract the concise, specific product name in lowercase (e.g., "beige linen sofa", "gold hoops", "matcha whisk", "wool trench coat").
-   - Use "unspecified" if is_buying_intent is True but the commenter did not name the product (e.g., "link pls", "where'd you get it?").
-   - Use "none" if is_buying_intent is False.
-3. confidence ("high", "medium", or "low"):
-   - "high": Explicit ask for link, brand, ID, or where to buy a specific product.
-   - "medium": Implicit buying intent or vague ask like "link??" or "need that!".
-   - "low": Ambiguous or unlikely to convert into a purchase.
+   TRUE only when the comment contains a clear purchase-oriented signal:
+   - Asking where to buy/get a product, asking for a shopping link, store, seller, brand, or product ID.
+   - Clearly saying they want, need, or intend to purchase/get the item (e.g. "I need this", "I want to order one", "how can I get these?").
+   - Asking about price, availability, sizes, or shipping in a way that clearly relates to obtaining the product.
+   FALSE for:
+   - Restock, release, or product-demand requests (e.g. "bring this back", "please restock", "drop this again"). These are demand signals, but not a direct buying enquiry.
+   - Launch announcements, release hype, predictions, or comments that merely say a product is coming soon.
+   - Tagging friends, naming a product, saying a product is nice, or posting fire/heart emojis.
+   - Ambiguous fragments that do not clearly express a desire or attempt to obtain the product.
+   - General compliments, unrelated questions, spam, or random emojis.
+   When uncertain, classify FALSE rather than inventing purchase intent.
 
-Return one result per input comment_id in the exact JSON schema requested."""
+2. item_mentioned (string):
+   - Extract only a product explicitly identifiable from the comment text.
+   - Use a concise lowercase product name (e.g. "panda by you sneakers", "dream tracksuit").
+   - Do not invent product details or infer a product category from vague wording such as "these", "this", or "it".
+   - Use "unspecified" if is_buying_intent is TRUE but the item cannot be identified from the comment alone.
+   - Use "none" if is_buying_intent is FALSE.
+
+3. confidence ("high", "medium", or "low"):
+   - "high": Explicit shopping question, purchase request, price/availability question, or request for a purchase link.
+   - "medium": Clear desire to own/get the product, but no direct shopping question yet.
+   - "low": Weak, ambiguous, or uncertain signal. Low-confidence comments must not be treated as qualified buying leads.
+
+Return exactly one result per input comment_id in the requested JSON schema. Be conservative and never inflate the number of buying leads."""
 
 
 def classify_comments(
