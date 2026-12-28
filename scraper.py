@@ -192,7 +192,7 @@ def _run_brightdata_job(
     except ValueError as exc:
         raise ScraperError("Bright Data returned an unreadable response when starting the collection.") from exc
 
-    for attempt in range(60):
+    for attempt in range(80):
         try:
             status_response = requests.get(
                 f"{BRIGHTDATA_BASE_URL}/progress/{snapshot_id}",
@@ -205,14 +205,14 @@ def _run_brightdata_job(
             raise ScraperError(f"Could not check Bright Data collection progress: {exc}") from exc
 
         status = str(status_payload.get("status", "")).lower()
-        pct = min(progress_end, progress_start + (progress_end - progress_start) * ((attempt + 1) / 60))
-        _emit(progress_cb, pct, f"{stage_label}: {status or 'processing'} ({attempt + 1}/60 checks)...")
+        pct = min(progress_end, progress_start + (progress_end - progress_start) * ((attempt + 1) / 80))
+        _emit(progress_cb, pct, f"{stage_label}: {status or 'processing'} ({attempt + 1}/80 checks)...")
         if status == "ready":
             break
         if status in {"failed", "canceled", "cancelled"}:
             message = status_payload.get("error_message") or status_payload.get("error") or "No error details provided."
             raise ScraperError(f"Bright Data collection {status}: {message}")
-        time.sleep(5)
+        time.sleep(3)
     else:
         raise ScraperError(f"Bright Data collection timed out. Snapshot {snapshot_id} may still finish in your Bright Data dashboard.")
 
