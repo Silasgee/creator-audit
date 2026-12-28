@@ -1061,6 +1061,7 @@ def _view_intelligence(summary: Dict[str, Any] | None) -> None:
         return
 
     df = pd.DataFrame(st.session_state.get("flagged_comments", []))
+    raw_comments = st.session_state.get("scrape_result", {}).get("unanswered_comments", [])
     st.markdown(
         '<div class="frame-box"><div class="frame-head">'
         '<span class="frame-title">Lead comments</span>'
@@ -1068,7 +1069,10 @@ def _view_intelligence(summary: Dict[str, Any] | None) -> None:
         unsafe_allow_html=True,
     )
     if df.empty:
-        st.success("No unanswered buying-intent comments were found in this audit.")
+        st.markdown(
+            '<div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:10px;padding:14px 16px;color:#475569;font-size:.88rem;line-height:1.5;margin:12px 0 16px">No comments were qualified as buying leads. Review the scanned comments below to check whether any genuine enquiries were missed.</div>',
+            unsafe_allow_html=True,
+        )
     else:
         f1, f2, f3 = st.columns([2, 1, 1])
         with f1:
@@ -1125,6 +1129,34 @@ def _view_intelligence(summary: Dict[str, Any] | None) -> None:
             },
         )
     st.markdown("</div>", unsafe_allow_html=True)
+
+    with st.expander(f"Review all scanned comments ({len(raw_comments):,})", expanded=df.empty):
+        if not raw_comments:
+            st.caption("No unanswered comments are available for review in this audit.")
+        else:
+            review_df = pd.DataFrame(raw_comments).copy()
+            review_cols = [c for c in ["commenter_handle", "comment_text", "post_caption", "post_date", "post_url"] if c in review_df.columns]
+            review_df = review_df[review_cols].rename(columns={
+                "commenter_handle": "Username",
+                "comment_text": "Original comment",
+                "post_caption": "Post context",
+                "post_date": "Date",
+                "post_url": "Original post",
+            })
+            st.caption("These are the unanswered comments sent to the AI classifier, including comments it did not qualify as buying leads.")
+            st.dataframe(
+                review_df,
+                use_container_width=True,
+                hide_index=True,
+                height=min(640, max(260, 64 * min(len(review_df), 10) + 42)),
+                column_config={
+                    "Username": st.column_config.TextColumn(width="medium"),
+                    "Original comment": st.column_config.TextColumn(width="large"),
+                    "Post context": st.column_config.TextColumn(width="large"),
+                    "Date": st.column_config.TextColumn(width="small"),
+                    "Original post": st.column_config.LinkColumn(display_text="Open post", width="small"),
+                },
+            )
 
     with st.expander("View charts and demand patterns", expanded=False):
         chart_left, chart_right = st.columns(2)
