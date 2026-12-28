@@ -109,7 +109,7 @@ def _init_state() -> None:
         "theme_dark": False,
         "cfg_mock_mode": False,
         "cfg_platform": "Instagram",
-        "cfg_handle": "@claire.living",
+        "cfg_handle": "",
         "cfg_lookback": 180,
         "cfg_max_posts": 25,
         "cfg_max_comments": 100,
@@ -132,6 +132,8 @@ def _init_state() -> None:
     for k, v in defaults.items():
         if k not in st.session_state:
             st.session_state[k] = v
+    if st.session_state.get("cfg_handle") == "@claire.living":
+        st.session_state["cfg_handle"] = ""
 
     if "activity_log" not in st.session_state:
         st.session_state["activity_log"] = []
@@ -327,6 +329,24 @@ st.markdown(
       .stTextInput input{min-height:46px!important}
       .workspace-metrics .m-cell{min-height:126px}
       .workspace-heading .workspace-subtitle{max-width:680px}
+      /* Explicit light styling for native Streamlit select controls */
+      [data-testid="stSelectbox"] [data-baseweb="select"] > div,
+      [data-testid="stSelectbox"] [data-baseweb="select"] > div > div,
+      [data-testid="stSelectbox"] [role="combobox"] {
+        background:#FFFFFF!important;
+        background-color:#FFFFFF!important;
+        color:#202936!important;
+        border-color:#DCE1E7!important;
+      }
+      [data-testid="stSelectbox"] [data-baseweb="select"] span,
+      [data-testid="stSelectbox"] [role="combobox"] * {
+        color:#202936!important;
+        -webkit-text-fill-color:#202936!important;
+      }
+      [data-testid="stSelectbox"] [data-baseweb="select"] svg { fill:#697586!important; }
+      [data-testid="stSelectbox"] [data-baseweb="select"] input { color:#202936!important; }
+      [data-testid="stTextInput"] input { border-color:#DCE1E7!important; }
+      [data-testid="stTextInput"] input:focus { border-color:#E85D32!important; box-shadow:0 0 0 2px rgba(232,93,50,.10)!important; }
 </style>
     """,
     unsafe_allow_html=True,
@@ -763,13 +783,24 @@ def _view_command(summary: Dict[str, Any] | None) -> None:
         not _get_secret("BRIGHTDATA_API_KEY") or not _get_secret(selected_ai_secret)
     )
     if missing_keys:
-        st.warning("Live mode needs Bright Data and your selected AI provider credentials in Streamlit Secrets.")
+        notice = "Add your Bright Data and selected AI provider credentials in Streamlit Secrets to enable live audits."
+        notice_kind = "warning"
     elif summary and summary["unanswered_buying_intent_count"] > 0:
-        st.success(f"{summary['unanswered_buying_intent_count']:,} unanswered buying-intent comments found for {handle_disp}. Review the lead list to follow up.")
+        notice = f"{summary['unanswered_buying_intent_count']:,} unanswered buying-intent comments found for {handle_disp}. Review the lead list to follow up."
+        notice_kind = "success"
     elif summary:
-        st.info("Audit complete. No unanswered buying-intent comments were found in this scan.")
+        notice = "Audit complete. No unanswered buying-intent comments were found in this scan."
+        notice_kind = "neutral"
     else:
-        st.info("Your workspace is ready. Run an audit to see buying leads, comment activity and revenue opportunities.")
+        notice = "Ready when you are. Run a live audit to see buying leads, comment activity and revenue opportunities."
+        notice_kind = "neutral"
+    notice_bg = "#FFF6EF" if notice_kind == "warning" else "#EFF8F3" if notice_kind == "success" else "#FFFFFF"
+    notice_border = "#F2D7C7" if notice_kind == "warning" else "#D7EBDD" if notice_kind == "success" else "#E5E8ED"
+    notice_color = "#8B4A25" if notice_kind == "warning" else "#226344" if notice_kind == "success" else "#596579"
+    st.markdown(
+        f'<div style="background:{notice_bg};border:1px solid {notice_border};border-radius:10px;padding:13px 16px;color:{notice_color};font-size:.86rem;line-height:1.5;margin:12px 0 18px">{html.escape(notice)}</div>',
+        unsafe_allow_html=True,
+    )
 
     posts_v = f"{summary['posts_scanned']:,}" if summary else "—"
     comm_v = f"{summary['total_comments_scanned']:,}" if summary else "—"
