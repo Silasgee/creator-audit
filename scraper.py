@@ -293,7 +293,7 @@ def _scrape_brightdata_instagram(
         limit_per_input=max_posts,
     )
 
-    post_rows: List[Tuple[str, str]] = []
+    post_rows: List[Tuple[str, str, str]] = []
     for row in raw_posts:
         url = row.get("url") or row.get("post_url")
         if not url:
@@ -305,7 +305,7 @@ def _scrape_brightdata_instagram(
         post_dt = _parse_iso_datetime(row.get("date_posted") or row.get("timestamp") or row.get("taken_at"))
         if post_dt and post_dt < cutoff_dt:
             continue
-        post_rows.append((str(url).rstrip("/") + "/", post_dt.strftime("%Y-%m-%d") if post_dt else "Unknown"))
+        post_rows.append((str(url).rstrip("/") + "/", post_dt.strftime("%Y-%m-%d") if post_dt else "Unknown", str(row.get("caption") or row.get("description") or row.get("text") or "")[:1200]))
         if len(post_rows) >= max_posts:
             break
 
@@ -316,14 +316,15 @@ def _scrape_brightdata_instagram(
     raw_comments = _run_brightdata_job(
         api_key=api_key,
         dataset_id=IG_COMMENTS_DATASET,
-        inputs=[{"url": url} for url, _ in post_rows],
+        inputs=[{"url": url} for url, _, _ in post_rows],
         progress_cb=progress_cb,
         progress_start=0.44,
         progress_end=0.86,
         stage_label="Collecting Instagram comments",
         limit_per_input=max_comments_per_post,
     )
-    post_dates = {url.rstrip("/"): date for url, date in post_rows}
+    post_dates = {url.rstrip("/"): date for url, date, _ in post_rows}
+    post_captions = {url.rstrip("/"): caption for url, _, caption in post_rows}
     normalized: List[Dict[str, Any]] = []
     seen_ids = set()
 
@@ -349,6 +350,7 @@ def _scrape_brightdata_instagram(
             "comment_id": comment_id,
             "post_url": post_url + "/" if post_url else "",
             "post_date": post_date or "Unknown",
+            "post_caption": post_captions.get(post_url.rstrip("/"), ""),
             "commenter_handle": f"@{commenter}" if commenter else "@unknown",
             "comment_text": text,
             "likes": int(row.get("likes_number") or row.get("likes") or 0),
@@ -390,7 +392,7 @@ def _scrape_brightdata_tiktok(
         post_dt = _parse_iso_datetime(row.get("date_posted") or row.get("create_time") or row.get("createTime"))
         if post_dt and post_dt < cutoff_dt:
             continue
-        post_rows.append((str(url), post_dt.strftime("%Y-%m-%d") if post_dt else "Unknown"))
+        post_rows.append((str(url), post_dt.strftime("%Y-%m-%d") if post_dt else "Unknown", str(row.get("caption") or row.get("desc") or row.get("description") or row.get("text") or "")[:1200]))
         if len(post_rows) >= max_posts:
             break
     if not post_rows:
@@ -407,7 +409,8 @@ def _scrape_brightdata_tiktok(
         stage_label="Collecting TikTok comments",
         limit_per_input=max_comments_per_post,
     )
-    post_dates = {url: date for url, date in post_rows}
+    post_dates = {url: date for url, date, _ in post_rows}
+    post_captions = {url: caption for url, _, caption in post_rows}
     normalized: List[Dict[str, Any]] = []
     seen_ids = set()
     for idx, row in enumerate(raw_comments):
@@ -435,6 +438,7 @@ def _scrape_brightdata_tiktok(
             "comment_id": comment_id,
             "post_url": post_url,
             "post_date": post_date or "Unknown",
+            "post_caption": post_captions.get(post_url, ""),
             "commenter_handle": f"@{commenter}" if commenter else "@unknown",
             "comment_text": text,
             "likes": int(row.get("likes_number") or row.get("digg_count") or row.get("likes") or 0),
