@@ -110,9 +110,9 @@ def _init_state() -> None:
         "cfg_mock_mode": False,
         "cfg_platform": "Instagram",
         "cfg_handle": "",
-        "cfg_lookback": 180,
-        "cfg_max_posts": 25,
-        "cfg_max_comments": 100,
+        "cfg_lookback": 90,
+        "cfg_max_posts": 10,
+        "cfg_max_comments": 50,
         "cfg_provider": "gemini",
         "cfg_aov": 75,
         "cfg_currency": "USD",
@@ -905,9 +905,9 @@ def _view_agents(summary: Dict[str, Any] | None) -> None:
     st.markdown('<div class="frame-box"><div class="frame-head"><span class="frame-title">Runtime Parameters</span><span class="frame-tag">Server-side credentials</span></div>', unsafe_allow_html=True)
     r1, r2, r3 = st.columns(3)
     with r1:
-        st.session_state["cfg_max_posts"] = st.number_input("Max Posts Cap", min_value=1, max_value=200, value=int(st.session_state["cfg_max_posts"]), step=5, key="ag_mp")
+        st.session_state["cfg_max_posts"] = st.number_input("Max Posts Cap", min_value=1, max_value=200, value=int(st.session_state["cfg_max_posts"]), step=5, key="ag_mp", help="Default is 10 posts for faster audits. Increase for deeper scans.")
     with r2:
-        st.session_state["cfg_max_comments"] = st.number_input("Max Comments / Post", min_value=10, max_value=1000, value=int(st.session_state["cfg_max_comments"]), step=25, key="ag_mc")
+        st.session_state["cfg_max_comments"] = st.number_input("Max Comments / Post", min_value=10, max_value=1000, value=int(st.session_state["cfg_max_comments"]), step=25, key="ag_mc", help="Default is 50 comments per post to reduce collection time.")
     with r3:
         pc = st.selectbox("AI Model", ["Google Gemini (gemini-3.5-flash-lite)", "OpenAI (gpt-4o-mini)"], index=0 if st.session_state["cfg_provider"] == "gemini" else 1, key="ag_pr")
         st.session_state["cfg_provider"] = "gemini" if pc.startswith("Google") else "openai"
