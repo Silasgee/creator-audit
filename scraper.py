@@ -381,7 +381,7 @@ def _scrape_brightdata_tiktok(
         discover_by="profile_url",
         limit_per_input=max_posts,
     )
-    post_rows: List[Tuple[str, str]] = []
+    post_rows: List[Tuple[str, str, str]] = []
     for row in raw_posts:
         url = row.get("url") or row.get("post_url")
         if not url and (row.get("video_id") or row.get("id")):
@@ -402,7 +402,7 @@ def _scrape_brightdata_tiktok(
     raw_comments = _run_brightdata_job(
         api_key=api_key,
         dataset_id=TT_COMMENTS_DATASET,
-        inputs=[{"url": url} for url, _ in post_rows],
+        inputs=[{"url": url} for url, _, _ in post_rows],
         progress_cb=progress_cb,
         progress_start=0.44,
         progress_end=0.86,
