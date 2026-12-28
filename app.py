@@ -1130,42 +1130,44 @@ def _view_intelligence(summary: Dict[str, Any] | None) -> None:
         )
     st.markdown("</div>", unsafe_allow_html=True)
 
-    with st.expander(f"Review all scanned comments ({len(raw_comments):,})", expanded=df.empty):
-        if not raw_comments:
-            st.caption("No unanswered comments are available for review in this audit.")
-        else:
-            st.caption("Every unanswered comment sent to the AI is listed here. Qualified leads are marked so you can compare the AI's decisions.")
-            qualified_by_id = {
-                str(item.get("comment_id", "")): item
-                for item in st.session_state.get("flagged_comments", [])
-            }
-            for idx, comment in enumerate(raw_comments):
-                comment_id = str(comment.get("comment_id", ""))
-                qualified = qualified_by_id.get(comment_id)
-                username = str(comment.get("commenter_handle") or "Unknown account")
-                body = str(comment.get("comment_text") or "")
-                caption = str(comment.get("post_caption") or "")
-                post_url = str(comment.get("post_url") or "")
-                post_date = str(comment.get("post_date") or "")
-                confidence = str(qualified.get("confidence", "")).upper() if qualified else ""
-                state_label = f"QUALIFIED · {confidence}" if qualified else "NOT QUALIFIED"
-                state_color = "#16734A" if qualified else "#687386"
-                safe_user = html.escape(username)
-                safe_body = html.escape(body)
-                st.markdown(
-                    f'<div style="border:1px solid #E5E8ED;border-radius:10px;padding:13px 15px;margin:0 0 9px;background:#FFFFFF">'
-                    f'<div style="display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:8px">'
-                    f'<span style="font-weight:650;color:#202936">{safe_user}</span>'
-                    f'<span style="font-size:10px;font-weight:700;letter-spacing:.06em;color:{state_color}">{state_label}</span>'
-                    f'</div><div style="color:#344054;font-size:14px;line-height:1.55;overflow-wrap:anywhere">{safe_body}</div>'
-                    f'<div style="color:#8792A2;font-size:11px;margin-top:8px">{html.escape(post_date)}</div></div>',
-                    unsafe_allow_html=True,
-                )
-                if caption:
-                    with st.expander("View original post context", expanded=False):
-                        st.write(caption)
-                if post_url.startswith(("https://", "http://")):
-                    st.markdown(f"[Open original post]({post_url})")
+    st.markdown(
+        f'<div style="margin:22px 0 8px"><div style="font-size:19px;font-weight:750;color:#202936">Review all scanned comments <span style="font-size:13px;font-weight:500;color:#7A8493">({len(raw_comments):,})</span></div><div style="font-size:13px;color:#697586;margin-top:5px">Every unanswered comment sent to the AI, including comments it did not qualify as buying leads.</div></div>',
+        unsafe_allow_html=True,
+    )
+    if not raw_comments:
+        st.caption("No unanswered comments are available for review in this audit.")
+    else:
+        qualified_by_id = {
+            str(item.get("comment_id", "")): item
+            for item in st.session_state.get("flagged_comments", [])
+        }
+        for idx, comment in enumerate(raw_comments):
+            comment_id = str(comment.get("comment_id", ""))
+            qualified = qualified_by_id.get(comment_id)
+            username = str(comment.get("commenter_handle") or "Unknown account")
+            body = str(comment.get("comment_text") or "")
+            caption = str(comment.get("post_caption") or "")
+            post_url = str(comment.get("post_url") or "")
+            post_date = str(comment.get("post_date") or "")
+            confidence = str(qualified.get("confidence", "")).upper() if qualified else ""
+            state_label = f"QUALIFIED · {confidence}" if qualified else "NOT QUALIFIED"
+            state_color = "#16734A" if qualified else "#687386"
+            safe_user = html.escape(username)
+            safe_body = html.escape(body)
+            st.markdown(
+                f'<div style="border:1px solid #E5E8ED;border-radius:10px;padding:13px 15px;margin:0 0 7px;background:#FFFFFF">'
+                f'<div style="display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:8px">'
+                f'<span style="font-weight:650;color:#202936">{safe_user}</span>'
+                f'<span style="font-size:10px;font-weight:700;letter-spacing:.06em;color:{state_color}">{state_label}</span>'
+                f'</div><div style="color:#344054;font-size:14px;line-height:1.55;overflow-wrap:anywhere">{safe_body}</div>'
+                f'<div style="color:#8792A2;font-size:11px;margin-top:8px">{html.escape(post_date)}</div></div>',
+                unsafe_allow_html=True,
+            )
+            if caption:
+                with st.expander("Post context", expanded=False):
+                    st.write(caption)
+            if post_url.startswith(("https://", "http://")):
+                st.markdown(f'<a href="{html.escape(post_url, quote=True)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;color:#B84A2B;font-size:12px;font-weight:650;text-decoration:none;margin:0 0 12px">Open original post ↗</a>', unsafe_allow_html=True)
 
     with st.expander("View charts and demand patterns", expanded=False):
         chart_left, chart_right = st.columns(2)
